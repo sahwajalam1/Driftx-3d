@@ -64,7 +64,7 @@ function impactStep(h){
     }
   }
 }
-function resolveContact(b,bx=0,bz=0){
+function resolveContact(b,bx=0,bz=0,moving=false){
   const hit=overlap(boxAt(x,z,yaw,1.01,2.41),b);
   if(!hit)return false;
   const {nx,nz,depth}=hit,f=impact;
@@ -73,14 +73,23 @@ function resolveContact(b,bx=0,bz=0){
   const vx=fx*v+f.vx,vz=fz*v+f.vz;
   const speed=(bx-vx)*nx+(bz-vz)*nz;
   if(speed>.01){
-    const bounce=speed>2?.24:0;
+    const glide=!moving&&speed<Math.hypot(vx,vz)*.65;
+    const bounce=glide?0:speed>2?.24:0;
     const dx=vx+nx*(1+bounce)*speed,dz=vz+nz*(1+bounce)*speed;
     const forward=dx*fx+dz*fz;
-    v=Math.max(-10,Math.min(68,forward));
+    v=Math.max(-10,Math.min(Math.max(68,Math.abs(v)),forward));
     f.vx=(dx-v*fx)*.94;f.vz=(dz-v*fz)*.94;
     const side=nx*Math.cos(yaw)-nz*Math.sin(yaw);
     const lever=Math.max(-1,Math.min(1,((b.x-x)*nz-(b.z-z)*nx)/3));
-    if(speed>1&&!f.lock&&!f.righting){
+    if(glide){
+      const tangent=Math.atan2(-dx,-dz)+(v<0?Math.PI:0);
+      const delta=Math.atan2(Math.sin(tangent-heading),Math.cos(tangent-heading));
+      heading+=delta*.72;yaw+=delta*.34;
+      v=Math.sign(v||1)*Math.hypot(dx,dz)*.995;
+      f.vx=dx+Math.sin(heading)*v;f.vz=dz+Math.cos(heading)*v;
+      f.spin*=.35;
+    }
+    if(!glide&&speed>1&&!f.lock&&!f.righting){
       f.spin=Math.max(-2.3,Math.min(2.3,f.spin+lever*speed*.085));
       f.omega-=side*speed*(speed>41?.38:.075);
       f.lock=.18;
@@ -113,7 +122,7 @@ function moveBody(dt){
       if(Math.abs(p.x-x)>12||Math.abs(p.z-z)>12||Math.abs(state.elevation-p.y)>2.8)continue;
       const u=1-i/steps,dx=p.x-b.lastX,dz=p.z-b.lastZ;
       const other=boxAt(p.x-u*dx,p.z-u*dz,b.obj.rotation.y,b.width,b.length);
-      if(resolveContact(other,dx/dt,dz/dt)){b.blocked=true;b.approach=0}
+      if(resolveContact(other,dx/dt,dz/dt,true)){b.blocked=true;b.approach=0}
     }
   }
 }

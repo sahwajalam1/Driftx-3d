@@ -11,7 +11,6 @@ if not errorlevel 1 (
   python serve.py
   goto done
 )
-echo Python 3 missing. Opening offline game on this laptop.
-start "" "DRIFTX-Offline.html"
+echo Python 3 missing. Install Python 3 and try again.
 :done
 pause

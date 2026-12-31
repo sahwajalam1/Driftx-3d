@@ -26,5 +26,5 @@ function prepareLods(root){
   });
 }
 function chooseLod(){
-  for(const {mesh,original,simple} of lods)mesh.geometry=save.q<2?simple:original;
+  for(const {mesh,original,simple} of lods)mesh.geometry=save.q<2&&(playing||window.DXMobile.touch)?simple:original;
 }

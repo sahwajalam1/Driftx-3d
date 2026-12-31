@@ -1,8 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.umar.driftx" android:versionCode="5" android:versionName="1.4">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.umar.driftx" android:versionCode="13" android:versionName="1.8.2">
+<uses-permission android:name="android.permission.INTERNET"/>
 <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
 <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
 <uses-permission android:name="android.permission.VIBRATE"/>
-<application android:label="DRIFTX" android:icon="@drawable/icon" android:hardwareAccelerated="true" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+<application android:label="DRIFTX" android:icon="@drawable/icon" android:hardwareAccelerated="true" android:allowBackup="false" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
 <activity android:name=".GameActivity" android:screenOrientation="sensorLandscape" android:exported="true" android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|uiMode">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 </activity>

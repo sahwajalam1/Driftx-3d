@@ -4,9 +4,9 @@ import json,base64,subprocess,sys
 root=Path(__file__).resolve().parent
 subprocess.run([sys.executable,str(root/'build.py')],check=True)
 assets={}
-for folder in ('maps','hdri','models','draco'):
+for folder in ('maps','hdri','models','draco','textures'):
     for f in (root/folder).iterdir():
-        if f.suffix in ('.hdr','.glb','.json','.wasm','.js'):
+        if f.suffix in ('.jpg','.png','.hdr','.glb','.json','.wasm','.js'):
             assets[f.relative_to(root).as_posix()]=base64.b64encode(f.read_bytes()).decode()
 s=(root/'index.html').read_text(encoding='utf8')
 inject="""<script>
@@ -19,7 +19,7 @@ window.DXEmbedded=true;
    if(!Object.hasOwnProperty.call(files,key))return nativeFetch(input,opts);
    const str=atob(files[key]),bytes=new Uint8Array(str.length);
    for(let i=0;i<str.length;i++)bytes[i]=str.charCodeAt(i);
-   return Promise.resolve(new Response(bytes,{headers:{'Content-Length':String(bytes.length)}}));
+   return Promise.resolve(new Response(bytes,{headers:{'Content-Length':String(bytes.length),'Content-Type':key.endsWith('.jpg')?'image/jpeg':key.endsWith('.png')?'image/png':'application/octet-stream'}}));
  };
 })();
 </script>""".replace('__FILES__',json.dumps(assets))

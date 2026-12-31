@@ -33,7 +33,7 @@ function installCity(){
         if(name.startsWith('Tower')){
           if(!g.boundingBox)g.computeBoundingBox();
           const sz=g.boundingBox.getSize(new T.Vector3());
-          walls.insert(boxAt(x,z,ry,sz.x*w/2,sz.z*d/2));
+          walls.insert(boxAt(x,z,ry,sz.x*w*.47,sz.z*d*.47));
         }
         tmp.position.set(x,y,z);tmp.scale.set(w,h,d);tmp.rotation.set(0,ry,0);tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix)
       });
@@ -146,7 +146,7 @@ function installPass(){
 }
 
 // Alpine Junction connects to the north end of Hongcity at street level.
-const hasDistrict=DXPlay.mapIndex===12||DXPlay.mapIndex===14;
+const hasDistrict=DXPlay.mapIndex===12||DXPlay.mapIndex===14||DXPlay.mapIndex===15;
 let district=null;
 function cityRoute(){
   return new T.CatmullRomCurve3([[253,-180],[225,-210],[201,-250],[191,-338],[170,-439],[142,-510],[117,-570],[104,-600],[81,-650],[78,-683],[82,-717]].map(([x,z])=>new T.Vector3(x,0,z)));
@@ -202,9 +202,8 @@ function sliceWalls(mesh){
   }
 }
 async function loadDistrict(){
-  const draco=new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(2);
-  const loader=new GLTFLoader().setDRACOLoader(draco);
-  const model=await loader.loadAsync('./models/Hongcity.glb').finally(()=>draco.dispose());
+  if(M.tokyo)return loadTokyo();
+  const model=await loadModelDX('./models/Hongcity.glb');
   district=new T.Group();district.name='Hongcity';
   district.scale.setScalar(100);district.rotation.y=pi;
   district.position.set(170,-5.95,-1100);district.add(model.scene);
@@ -215,18 +214,70 @@ async function loadDistrict(){
     // Exclude the source scene's barricade props, arrows and distant billboards.
     const matIndex=model.parser.associations.get(m)?.materials;
     if(matIndex<18||/^(prop|chevron|backdrop)/i.test(mesh.name)){mesh.visible=false;return}
-    if(m.map)m.map.anisotropy=min(4,renderer.capabilities.getMaxAnisotropy());
+    if(m.map)m.map.anisotropy=isMobile?1:min(4,renderer.capabilities.getMaxAnisotropy());
     mesh.material=new T.MeshBasicMaterial({map:m.map,color:m.color,vertexColors:!!mesh.geometry.attributes.color,
       side:T.DoubleSide,alphaTest:m.alphaTest,transparent:m.transparent,opacity:m.opacity});
     const id=matIndex??(Number(m.name.split('_').pop())+2);
     const asphalt=roadMaterials.has(id);
-    if(!m.transparent)indexStreet(mesh,asphalt);
-    if(asphalt)mesh.material=roadFinish(mesh.material);
+    if(!m.transparent)indexStreet(mesh,asphalt,asphalt);
+    prepareCityBatch(mesh);
+    if(asphalt){mesh.material=asphaltDX(m.map);mesh.receiveShadow=true}
     m.dispose();
   });
   // Asphalt infill for open seams between the imported street sections.
   const infill=add(world,new T.PlaneGeometry(1170,960,16,16),flat(0x353941),170,-.025,-960);
   infill.rotation.x=-pi/2;
   carveUnderpass(world.children[0]);carveUnderpass(infill);cutGround();
+  world.children[0].updateMatrixWorld(true);prepareCityBatch(world.children[0]);
   buildLink();
+}
+
+// Cull only render indices. The physics grid always retains every original face.
+const cityBatches=[];
+let cityViewKey='';
+function prepareCityBatch(mesh){
+  if(!window.DXMobile.touch)return;
+  const g=mesh.geometry,idx=g.index;
+  if(!idx||idx.count<300)return;
+  const p=g.attributes.position,pt=new T.Vector3(),cells=new Map();
+  const src=idx.array;
+  for(let i=0;i<src.length;i+=3){
+    let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
+    for(let j=i;j<i+3;j++){
+      pt.fromBufferAttribute(p,src[j]).applyMatrix4(mesh.matrixWorld);
+      x0=Math.min(x0,pt.x);x1=Math.max(x1,pt.x);
+      z0=Math.min(z0,pt.z);z1=Math.max(z1,pt.z);
+    }
+    const key=Math.floor((x0+x1)/160)*65536+Math.floor((z0+z1)/160);
+    if(!cells.has(key))cells.set(key,{ids:[],left:x0,right:x1,near:z0,far:z1});
+    const b=cells.get(key);
+    b.left=Math.min(b.left,x0);b.right=Math.max(b.right,x1);
+    b.near=Math.min(b.near,z0);b.far=Math.max(b.far,z1);
+    b.ids.push(src[i],src[i+1],src[i+2]);
+  }
+  const bins=Array.from(cells.values());
+  for(const b of bins)b.ids=new src.constructor(b.ids);
+  const active=new T.BufferAttribute(new src.constructor(src.length),1).setUsage(T.DynamicDrawUsage);
+  cityBatches.push({g,idx,active,bins});
+}
+function cityView(px,pz,range){
+  if(typeof tokyoView==="function"&&M.tokyo)return tokyoView(px,pz,range);
+  if(!cityBatches.length)return;
+  const cx=Math.round(px/40)*40,cz=Math.round(pz/40)*40;
+  const key=range?cx+','+cz+','+range:'full';
+  if(key===cityViewKey)return;
+  cityViewKey=key;
+  for(const {g,idx,active,bins} of cityBatches){
+    if(!range){g.setIndex(idx);g.setDrawRange(0,idx.count);continue}
+    let count=0,changed=g.index!==active;
+    for(const b of bins){
+      const dx=Math.max(b.left-cx,0,cx-b.right),dz=Math.max(b.near-cz,0,cz-b.far);
+      const show=dx*dx+dz*dz<=range*range;
+      if(b.show!==show){b.show=show;changed=true}
+    }
+    if(!changed)continue;
+    for(const b of bins)if(b.show){active.array.set(b.ids,count);count+=b.ids.length}
+    if(count){active.clearUpdateRanges();active.addUpdateRange(0,count);active.needsUpdate=true}
+    g.setIndex(active);g.setDrawRange(0,count);
+  }
 }

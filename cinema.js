@@ -4,7 +4,7 @@ let reveal=null;
 const cover=$('reveal'),raceHUD=$('race');
 const ease01=u=>{u=clamp(u,0,1);return u*u*(3-2*u)};
 function beginReveal(){
-  const radius=max(8.9,9.7/camera.aspect);
+  const radius=max(7.45,8.9/camera.aspect);
   const startAngle=Math.atan2(sin(angle),cos(angle));
   // One frozen frame masks the environment change while the camera eases away.
   // The WebGL drawing buffer is transient, so copy immediately after rendering.
@@ -34,15 +34,16 @@ function swoop(elapsed){
   const u=intro.time+1e-8>=intro.duration?1:intro.time/intro.duration,e=ease01(u);
   const mix=(a,b)=>a+(b-a)*e;
   const azimuth=state.yaw+(reducedMotion.matches?0:intro.startAngle*(1-e));
-  const targetDist=[8.25,11,6.3][cam]+max(0,1-camera.aspect)*4;
+  const targetDist=[7.35,11,6.3][cam]+max(0,1-camera.aspect)*4;
   const length=mix(intro.radius,targetDist)-Math.sin(pi*e)*.88;
-  const cx=x+sin(azimuth)*length,cz=z+cos(azimuth)*length;
-  const cy=mix(.66+intro.radius*.25+state.elevation,[3.35,6.3,2.05][cam]+surfaceY(cx,cz));
+  const side=cam===0?.43*e:0;
+  const cx=x+sin(azimuth)*length+side*cos(azimuth),cz=z+cos(azimuth)*length-side*sin(azimuth);
+  const cy=mix(.66+intro.radius*.178+state.elevation,[1.94,5.3,2.05][cam]+surfaceY(cx,cz,state.elevation,3));
   camera.position.set(cx,cy-.38*sin(pi*e),cz);
   const aimX=x-sin(state.yaw)*3,aimZ=z-cos(state.yaw)*3;
-  const aimY=(innerHeight<500&&camera.aspect>1.5?.75:1.54)+surfaceY(aimX,aimZ);
-  camera.lookAt(mix(x,aimX),mix(.66-intro.radius*.038+state.elevation,aimY),mix(z,aimZ));
-  camera.fov=mix(34,60);
+  const aimY=(innerHeight<500&&camera.aspect>1.5?.75:1.54)+surfaceY(aimX,aimZ,state.elevation,4);
+  camera.lookAt(mix(x,aimX),mix(.66-intro.radius*.022+state.elevation,aimY),mix(z,aimZ));
+  camera.fov=mix(34,cam===2?60:43);
   camera.updateProjectionMatrix();
   disc.lookAt(camera.position);
   tickLights(step,false);

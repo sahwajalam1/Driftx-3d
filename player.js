@@ -1,4 +1,83 @@
-// The only player asset is the supplied M4. Original front is +Z; Drift X drives toward -Z.
+// Each supplied model faces +Z. Use one car frame and a shared handling profile.
+const fleet=[
+  {id:'bmw',title:'BMW M4',label:'BMW M4',url:'./models/bmw_m4.glb'},
+  {id:'jesko',title:'Koenigsegg Jesko',label:'Jesko',url:modelPaths.jesko},
+  {id:'supra',title:'Toyota Supra',label:'Supra',url:modelPaths.supra}
+];
+let activeCar=fleet.find(v=>v.id===DXPlay.data.vehicle)||fleet[0],swapping=false;
+window.dxMotor=drivetrains[activeCar.id];
+async function selectVehicle(v){
+  if(swapping||playing||v===activeCar)return;
+  swapping=true;
+  $('go').disabled=true;
+  const status=$('swapStatus');status.hidden=false;status.textContent='Loading '+v.title+'…';
+  const previous=activeCar;
+  try{
+    const asset=await readVehicle(v);
+    const saved={bodyPivot,paint,stockColor,axles,tailLamps,contacts:car.userData.rearContacts,
+      roots:car.children.slice(),lamps:headLamps.splice(0),levels:lods.splice(0)};
+    activeCar=v;paint=null;axles=[];tailLamps=[];
+    try{
+      installVehicle(asset);
+      if(axles.filter(a=>a?.radius).length!==4)throw Error('Missing wheel geometry');
+    }catch(error){
+      releaseVehicle(car.children.filter(c=>!saved.roots.includes(c)),lods.splice(0));
+      activeCar=previous;({bodyPivot,paint,stockColor,axles,tailLamps}=saved);
+      headLamps.splice(0,headLamps.length,...saved.lamps);lods.push(...saved.levels);
+      car.userData.rearContacts=saved.contacts;throw error;
+    }
+    releaseVehicle([saved.bodyPivot,...saved.axles.map(a=>a.steer)],saved.levels);
+    window.dxMotor=drivetrains[v.id];DXPlay.data.vehicle=v.id;
+    gfx.carBuilt();applyPaint();applyLights(false);menu();DXPlay.persist();persist();
+    status.hidden=true;
+  }catch(e){
+    console.error(e);status.textContent='Could not load '+v.label+' • Try again';
+    setTimeout(()=>{if(!swapping)status.hidden=true},3000);
+  }finally{swapping=false;$('go').disabled=false}
+}
+function releaseVehicle(roots,levels){
+  const shared=new Set(Object.values(mapsDX)),textures=new Set(),materials=new Set();
+  for(const root of roots){
+    root.removeFromParent();
+    root.traverse(o=>{
+      if(!o.isMesh)return;
+      o.geometry.dispose();materials.add(o.material);
+    });
+  }
+  for(const m of materials){
+    for(const t of Object.values(m))if(t?.isTexture&&!shared.has(t))textures.add(t);
+    m.dispose();
+  }
+  for(const t of textures){t.dispose();t.image?.close?.()}
+  for(const l of levels){l.original.dispose();l.simple.dispose()}
+}
+function fleetMaterial(mesh,cache){
+  const m=mesh.material;
+  const tail=m.name==='taillights'||/TAILLIGHT_LENS.*mm_lights/i.test(mesh.name);
+  const head=m.name==='light'||/HEADLIGHT_LENS.*mm_lights/i.test(mesh.name);
+  if(head||tail){
+    const lamp=m.clone();
+    lamp.emissive.setHex(tail?0xff0802:0xe4efff);
+    lamp.emissiveIntensity=0;lamp.onBeforeCompile=lampTag;
+    (tail?tailLamps:headLamps).push(lamp);
+    return lamp;
+  }
+  if(cache.has(m))return cache.get(m);
+  let out=m;
+  if(/^(carpaint|jeskoVehicle_Exterior_mm_ext1)$/i.test(m.name)){
+    out=finishDXMaterial();T.MeshStandardMaterial.prototype.copy.call(out,m);
+    if(!isMobile)out.defines={STANDARD:'',PHYSICAL:''};
+    Object.assign(out,{clearcoat:1,clearcoatRoughness:.06,roughness:.24,metalness:.56,
+      envMapIntensity:1.04,clearcoatNormalMap:mapsDX.drops});
+    out.clearcoatNormalScale?.setScalar(.14);
+    paint=out;stockColor=out.color.clone();
+  }else if(/mm_wheel|rim/i.test(m.name)){
+    m.color.setHex(0xb8860b);m.metalness=.95;m.roughness=.22;
+  }else if(/carbon/i.test(m.name)){
+    Object.assign(m,{map:mapsDX.weave,normalMap:mapsDX.thread,roughnessMap:mapsDX.fiber});
+  }else if(m.name==='brake')m.userData.caliper=true;
+  cache.set(m,out);return out;
+}
 let bodyPivot,paint,stockColor,tailLamps=[],axles=[],garagePad;
 const horizon=new T.Color(0x9fb1c1);
 async function environment(){
@@ -16,6 +95,16 @@ async function environment(){
       dst[b+3]=0x3c00;
     }
     hdr.image={data:dst,width:1024,height:512};hdr.needsUpdate=true;
+  }
+  // Compress the sun in linear HDR before PMREM, retaining overcast sky detail.
+  const skyPixels=hdr.image.data,decode=T.DataUtils.fromHalfFloat,encode=T.DataUtils.toHalfFloat;
+  for(let i=0;i<skyPixels.length;i+=4){
+    const r=decode(skyPixels[i]),g=decode(skyPixels[i+1]),b=decode(skyPixels[i+2]);
+    const lum=.2126*r+.7152*g+.0722*b;
+    const weight=.31/(1+lum*.34);
+    skyPixels[i]=encode((r*.57+lum*.43)*weight*.95);
+    skyPixels[i+1]=encode((g*.57+lum*.43)*weight);
+    skyPixels[i+2]=encode((b*.57+lum*.43)*weight*1.06);
   }
   const pmrem=new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
@@ -41,41 +130,54 @@ async function environment(){
 function contactShadow(){
   const cv=document.createElement("canvas");cv.width=256;cv.height=512;
   const ctx=cv.getContext("2d");
-  ctx.filter="blur(16px)";ctx.fillStyle="rgba(0,0,0,.93)";
-  ctx.beginPath();ctx.roundRect(32,46,192,420,51);ctx.fill();
+  ctx.save();ctx.translate(128,256);ctx.scale(1,2);
+  const shadow=ctx.createRadialGradient(0,0,36,0,0,125);
+  shadow.addColorStop(0,"black");shadow.addColorStop(.55,"rgba(0,0,0,.91)");shadow.addColorStop(1,"transparent");
+  ctx.fillStyle=shadow;ctx.fillRect(-128,-128,256,256);ctx.restore();
   const plane=new T.Mesh(new T.PlaneGeometry(2.86,5.82),new T.MeshBasicMaterial({
     map:new T.CanvasTexture(cv),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,color:0x040507
   }));
-  plane.rotation.x=-pi/2;plane.position.y=.028;plane.name='Contact';plane.userData.contact=true;
+  plane.rotation.x=-pi/2;plane.material.opacity=.75;plane.position.y=.02;plane.name='Contact';plane.userData.contact=true;
   plane.renderOrder=1;car.add(plane);
-  const tile=document.createElement('canvas');tile.width=tile.height=512;
-  const brush=tile.getContext('2d');
-  brush.fillStyle='#444b56';brush.fillRect(0,0,512,512);
-  brush.lineWidth=1.8;brush.strokeStyle='#353944';brush.strokeRect(0,0,512,512);
-  const floorTex=new T.CanvasTexture(tile);floorTex.colorSpace=T.SRGBColorSpace;
-  floorTex.wrapS=floorTex.wrapT=T.RepeatWrapping;floorTex.repeat.set(48,48);
-  garagePad=new T.Mesh(new T.CircleGeometry(60,72),new T.MeshStandardMaterial({map:floorTex,color:0x939ba5,roughness:.61,metalness:.1}));
+  garagePad=new T.Mesh(new T.CircleGeometry(120,96),asphaltDX());
   garagePad.rotation.x=-pi/2;garagePad.position.y=-.003;garagePad.receiveShadow=true;scene.add(garagePad);
 }
 function finishMaterial(m){
   const name=m.name.toLowerCase(),body=name.includes('painttnr'),glass=name.includes('glasswind')||name==='glass';
+  const carbon=/carbon|spoiler|splitter|wing|diffuser|basematerial|base_material1\.001/.test(name);
   let out=m;
-  if((body||glass)&&!m.isMeshPhysicalMaterial){
-    out=new T.MeshPhysicalMaterial();T.MeshStandardMaterial.prototype.copy.call(out,m);
+  if(body||glass||carbon){
+    out=finishDXMaterial();T.MeshStandardMaterial.prototype.copy.call(out,m);
+    if(!isMobile)out.defines={STANDARD:"",PHYSICAL:""};out.name=m.name;
   }
-  out.envMapIntensity=0.65;
+  out.envMapIntensity=.65;
   if(body){
-    out.clearcoat=1;out.clearcoatRoughness=.08;out.roughness=.22;
-    paint=out;stockColor=out.color.clone();
+    out.map=null;out.color.setHex(0x0a0c10);
+    Object.assign(out,{clearcoat:1,clearcoatRoughness:.03,metalness:.85,roughness:.23,envMapIntensity:1.08,
+      metalnessMap:null,roughnessMap:null,clearcoatNormalMap:mapsDX.drops});
+    out.clearcoatNormalScale?.setScalar(.19);paint=out;stockColor=out.color.clone();
+  }
+  if(carbon){
+    out.color.setHex(0xffffff);
+    Object.assign(out,{map:mapsDX.weave,normalMap:mapsDX.thread,roughnessMap:mapsDX.fiber,metalness:.28,roughness:.68,clearcoat:1,clearcoatRoughness:.18});
+    out.normalScale.setScalar(.42);
   }
   if(glass){
-    out.transparent=true;out.opacity=name==='glass'?.24:.46;out.depthWrite=false;
-    out.roughness=.06;out.reflectivity=.93;out.clearcoat=1;out.clearcoatRoughness=.06;
-    out.color.setHex(0x3d5969);out.forceSinglePass=true;
+    out.color.setHex(0xc9d4dc);out.map=null;out.metalness=0;out.opacity=1;out.transparent=false;
+    out.transmission=isMobile?0:.9;
+    if(!out.transmission){out.transparent=true;out.opacity=.42;out.color.setHex(0x26343e)}out.thickness=.018;out.roughness=.05;out.ior=1.5;out.specularIntensity=1;
+    out.clearcoat=1;out.clearcoatRoughness=.04;out.envMapIntensity=1.15;
   }
-  if(name==='emit'){out.emissiveIntensity=0;headLamps.push(out)}
+  if(name==='main'||/rim/.test(name)){
+    out.color.setHex(0xb8860b);out.metalness=.95;out.roughness=.2;out.map=null;out.envMapIntensity=1.3;
+  }
+  if(name==='material.002'||/caliper/.test(name)){
+    out.color.setHex(0xd9261c);out.metalness=.6;out.roughness=.3;out.map=null;out.userData.caliper=true;
+  }
+  if(name==='emit'){out.emissiveIntensity=0;out.onBeforeCompile=lampTag;headLamps.push(out)}
   if(name==='red_glass'||name==='wmit_red'){
-    out.emissive.setHex(0xff0803);out.emissiveIntensity=.62;tailLamps.push(out);
+    out.transparent=false;out.opacity=1;out.emissive.setHex(0xff0000);out.emissiveIntensity=3.5;
+    out.onBeforeCompile=lampTag;tailLamps.push(out);
   }
   out.needsUpdate=true;return out;
 }
@@ -93,7 +195,7 @@ function tickLights(dt,braking){
 function applyLights(braking){
   const level=lightPhase*lightPhase*(3-2*lightPhase);
   for(const m of headLamps)m.emissiveIntensity=3.5*level;
-  for(const m of tailLamps)m.emissiveIntensity=(braking?5:.62)*level;
+  for(const m of tailLamps)m.emissiveIntensity=(braking?5:3.5)*level;
   setBeams(level);
 }
 function installExhaust(){
@@ -135,14 +237,19 @@ function setBeams(level){
   }
 }
 async function loadPlayer(){
-  const loader=new GLTFLoader();
-  const draco=new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(2);
-  loader.setDRACOLoader(draco);
-  const {scene:model,parser}=await loader.loadAsync('./models/bmw_m4.glb',dxBoot.track('car')).finally(()=>draco.dispose());
-  const frame=new T.Group();frame.name='BMW M4';frame.add(model);
+  installVehicle(await readVehicle(activeCar));
+  installBeams();contactShadow();gfx?.carBuilt();applyPaint();
+}
+async function readVehicle(vehicle){
+  const asset=await decodeDX(vehicle.url,swapping?undefined:dxBoot.track('car'));
+  await MeshoptSimplifier.ready;
+  return asset;
+}
+function installVehicle({scene:model,parser}){
+  const frame=new T.Group();frame.name=activeCar.title;frame.add(model);
   frame.rotation.y=pi;
   const bounds=new T.Box3().setFromObject(frame,true);
-  if(bounds.isEmpty())throw Error('Empty BMW model');
+  if(bounds.isEmpty())throw Error('Empty car model');
   const dimensions=bounds.getSize(new T.Vector3());
   const ratio=4.82/dimensions.z;
   frame.scale.setScalar(ratio);
@@ -152,6 +259,18 @@ async function loadPlayer(){
   const wheelMeshes=[],materialCache=new Map();
   model.traverse(obj=>{
     if(!obj.isMesh)return;
+    if(activeCar.id!=='bmw'){
+      obj.material=fleetMaterial(obj,materialCache);
+      obj.castShadow=!obj.material.transparent;
+      const tyre=/tyre|tire/i.test(obj.material.name);
+      const named=activeCar.id==='jesko'?/LOD_A_(WHEEL|ROTOR|TYRE)_/i.test(obj.name):/^Plane0(16|18|20|74)_/i.test(obj.name);
+      if(named&&obj.material.name==='GlossBlackpaint'){
+        obj.material=obj.material.clone();obj.material.color.setHex(0xb8860b);
+        obj.material.metalness=.94;obj.material.roughness=.23;
+      }
+      if(named||tyre||obj.material.userData.caliper)wheelMeshes.push({mesh:obj,tyre,named});
+      return;
+    }
     if(!materialCache.has(obj.material))materialCache.set(obj.material,finishMaterial(obj.material));
     obj.material=materialCache.get(obj.material);
     obj.castShadow=!obj.material.transparent;
@@ -161,7 +280,7 @@ async function loadPlayer(){
     const tyre=/tyre|tire/i.test(obj.material.name);
     const named=/wheel|tyre|tire|rim(?:[._ -]|$)/i.test(obj.name+' '+obj.material.name)
       && !/steering|arch|well|spare|caliper/i.test(obj.name+' '+obj.material.name);
-    if(tyre||named||/^(main|metalblack|disk[._]001|Material[._]001)$/i.test(obj.material.name))
+    if(obj.material.userData.caliper||tyre||named||/^(main|metalblack|disk[._]001|Material[._]001)$/i.test(obj.material.name))
       wheelMeshes.push({mesh:obj,tyre,named});
   });
   buildWheels(wheelMeshes);
@@ -170,12 +289,12 @@ async function loadPlayer(){
   frame.position.y-=bodyPivot.position.y;
   bodyPivot.add(frame);
   car.add(bodyPivot);
-  installBeams();installExhaust();
-  if(!paint)throw Error('No M4 paint material');
-  if(!parser?.json?.asset?.extras?.mobileOptimized){
-    await MeshoptSimplifier.ready;prepareLods(frame.parent);chooseLod();
+  installExhaust();
+  if(!paint)throw Error('Missing vehicle paint');
+  if(window.DXMobile.touch||!parser?.json?.asset?.extras?.mobileOptimized){
+    prepareLods(bodyPivot);chooseLod();
   }
-  contactShadow();gfx?.carBuilt();applyPaint();
+
 }
 function buildWheels(wheelMeshes){
   const v=new T.Vector3(),center=new T.Vector3();
@@ -224,6 +343,7 @@ function buildWheels(wheelMeshes){
     box.getCenter(a.steer.position);
     a.radius=T.MathUtils.clamp((box.max.y-box.min.y)/2,.28,.45);
     for(const part of a.spin.children)part.geometry.translate(-a.steer.position.x,-a.steer.position.y,-a.steer.position.z);
+    for(const part of [...a.spin.children])if(part.material.userData.caliper)a.steer.add(part);
     if(i%2)car.userData.rearContacts[i>>1]=a.steer.position;
   });
 }
@@ -253,19 +373,25 @@ function garageInfo(){
   const city=M.cityStart&&DXPlay.data.mode===0;
   $("map").textContent="Map · "+(M.cityStart&&!city?"Alpine Junction":M.name);
   $("go").textContent=city?"DRIVE CITY":"DRIVE";
-  $("cityDrive").textContent=city?"Alpine Junction":"Hongcity";
+  $("cityDrive").textContent=maha?"Tokyo":"Maha";
   $("gamemode").textContent=modes[D.mode]+" ▾";
-  $("hint").textContent="M4  /  WIDEBODY";
+  $("hint").textContent=activeCar.title;
+  $("nameplate").textContent=$("carTitle").textContent=activeCar.title;
 }
 function menu(){
   garageInfo();
   $("tabs").replaceChildren();$("options").replaceChildren();
-  ["Paint","Handling"].forEach((label,n)=>button("tabs",label,()=>{tab=n;menu()},tab===n));
+  ["Cars","Paint","Handling"].forEach((label,n)=>button("tabs",label,()=>{tab=n;menu()},tab===n));
   const opt=(label,k,v)=>button("options",label,()=>{tune[k]=v;applyPaint();menu()},tune[k]===v);
   if(tab===0){
-    for(const [key,label] of [['stock','Original teal'],['#15171c','Black'],['#b70819','Red'],['#19479a','Blue'],['#d6dae2','Silver'],['#f0c637','Yellow']]){
+    for(const v of fleet){
+      const b=button("options",v.label,()=>selectVehicle(v),v===activeCar,"vehicle");
+      b.dataset.car=v.id;b.setAttribute("aria-pressed",String(v===activeCar));
+    }
+  }else if(tab===1){
+    for(const [key,label] of [['stock','Factory paint'],['#15171c','Black'],['#b70819','Red'],['#19479a','Blue'],['#d6dae2','Silver'],['#f0c637','Yellow']]){
       const b=button("options","",()=>{tune.color=key;applyPaint();menu()},tune.color===key,"sw");
-      b.style.background=key==='stock'?'#0a4140':key;b.ariaLabel=label;b.title=label;
+      b.style.background=key==='stock'?'#'+stockColor.getHexString():key;b.ariaLabel=label;b.title=label;
     }
   }else{
 __TUNE__

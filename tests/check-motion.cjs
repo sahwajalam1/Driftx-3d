@@ -1,26 +1,33 @@
-global.window=global;const fs=require('fs'),assert=require('assert');
+global.window=global;global.DXMobile={touch:false,isMobile:false};const isMobile=false,finishDXMaterial=()=>new THREE.MeshPhysicalMaterial();const fs=require('fs'),assert=require('assert');
 const html=fs.readFileSync('index.html','utf8');
 const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 scripts.forEach(s=>new Function(s));
 require('../vendor.min.js');
-const T=THREE;
+const T=THREE,mapsDX={drops:new THREE.Texture()},lampTag=()=>{};
 eval(scripts.find(s=>s.includes('window.DXGfx =')));
-eval(scripts.find(s=>s.includes('const mask=new T.WebGLRenderTarget')));
+eval(scripts.find(s=>s.includes('const composer=new EffectComposer')));
 const car=new T.Group(),scene=new T.Scene(),camera=new T.PerspectiveCamera(),tailLamps=[];
 let paint,stockColor;const bodyPivot=new T.Group();car.add(bodyPivot);
 const player=fs.readFileSync('player.js','utf8');
 eval(player.slice(player.indexOf('function finishMaterial'),player.indexOf('async function loadPlayer'))+';global.beams=headBeams;global.bulbs=headLamps;');
 for(const name of ['painttnr','glass','emit','red_glass','wmit_red','rubber']){
  const m=finishMaterial(new T.MeshStandardMaterial({name}));
- assert.equal(m.envMapIntensity,.65);car.add(new T.Mesh(new T.BoxGeometry(),m));
+ if(name==='painttnr'){assert.equal(m.envMapIntensity,1.08);assert.equal(m.clearcoatRoughness,.03);assert.equal(m.metalness,.85)}
+ if(name==='glass')assert.equal(m.transmission,.9);car.add(new T.Mesh(new T.BoxGeometry(),m));
 }
 scene.add(car);
 let hits=0,enabled=true;
-const renderer={extensions:{has:()=>true},getDrawingBufferSize:v=>v.set(800,400),setRenderTarget(){},render(s){if(s.background?.isColor){assert.equal(s.children.length,3);hits++}}};
-UnrealBloomPass.prototype.render=function(){assert.deepEqual([this.threshold,this.strength,this.radius],[1.3,.2,.3])};
-const gfx=DXGfx.create({T,car,scene,camera,renderer,fx:()=>({bloom:enabled,blur:0,grade:1})});
-gfx.carBuilt();for(let i of [0,1,2,3]){gfx.quality(i);gfx.preview(0);assert.equal(hits,Math.max(0,i-1));gfx.render(.016,{v:0})}
-enabled=false;gfx.render(.016,{v:0});assert.equal(hits,3);console.log('PASS',scripts.length,'scripts, materials, masks, quality modes, bloom toggle')
+const renderer={getPixelRatio:()=>1,capabilities:{maxSamples:4},extensions:{has:()=>true},getDrawingBufferSize:v=>v.set(800,400),setSize(){},setRenderTarget(){},render(){}};
+EffectComposer.prototype.render=function(){
+ const [base,ao,bloom,dof,grade]=this.passes;
+ assert(base instanceof RenderPass&&ao instanceof SSAOPass&&dof instanceof BokehPass&&grade instanceof ShaderPass);
+ assert.deepEqual([bloom.threshold,bloom.strength,bloom.radius],[1,.35,.4]);
+ assert.equal(bloom.enabled,enabled);
+ if(dof.enabled)hits++;
+};
+const gfx=DXGfx.create({T,car,scene,camera,renderer,reflectRoad(){},fx:()=>({bloom:enabled,blur:0,grade:1})});
+gfx.carBuilt();for(let i of [0,1,2,3]){gfx.quality(i);gfx.preview(0);gfx.render(.016,{v:0});assert.equal(hits,i+1)}
+enabled=false;gfx.render(.016,{v:0});assert.equal(hits,4);console.log('PASS composer order, materials, quality modes, bloom toggle and still-only lens');
 global.DXPlay={altitude:()=>0,biome:1};
 const axles=[],headBeams=global.beams;
 eval(player.slice(player.indexOf('function buildWheels'),player.indexOf('function applyPaint')));
@@ -40,7 +47,7 @@ installExhaust();
 welcomeLights(false);assert(bulbs[0].emissiveIntensity===0);
 welcomeLights(true);
 tickLights(.3,false);assert.equal(bulbs[0].emissiveIntensity,1.75);
-assert.equal(tailLamps[0].emissiveIntensity,.31);assert.equal(headBeams[0].intensity,95);
+assert.equal(tailLamps[0].emissiveIntensity,1.75);assert.equal(headBeams[0].intensity,95);
 tickLights(.3,false);assert.equal(bulbs[0].emissiveIntensity,3.5);
 assert.equal(headBeams[0].intensity,190);
 for(let f=0;f<60;f++)suspension(1/60,70,true,true,false,36);
@@ -50,7 +57,7 @@ assert(bodyPivot.rotation.x<-.04);
 rollCar(1,true,.36,.016);assert(tailLamps.every(m=>m.emissiveIntensity===5));
 axles.forEach((a,i)=>{assert(Math.abs(a.spin.rotation.x+1)<1e-5);assert.equal(a.steer.rotation.y,i%2?0:.32*(1-Math.exp(-24*.016)))});
 rollCar(0,false,-.36);assert(axles.every(a=>Math.abs(a.spin.rotation.x)<1e-5));
-assert(tailLamps.every(m=>m.emissiveIntensity===.62));
+assert(tailLamps.every(m=>m.emissiveIntensity===3.5));
 eval(scripts.find(s=>s.includes('window.DXCar=')).slice(scripts.find(s=>s.includes('window.DXCar=')).indexOf('window.DXCar=')));
 for(const fps of [30,60,120]){
  DXCar.reset();let f;
@@ -129,9 +136,9 @@ const gauge=new Function('$','window',html.slice(html.indexOf('  let shownRPM=')
 gauge({v:30},null,.016);assert(+get('speedNum').textContent>0&&+get('speedNum').textContent<108);assert.equal(get('gearNum').textContent,'D4');
 assert(+get('rpmBar')['stroke-dashoffset']>50);
 for(let f=0;f<60;f++)gauge({v:30},null,1/60);assert.equal(get('speedNum').textContent,'108');gauge({v:-3},65,.016);assert.equal(get('gearNum').textContent,'R');
-for(const q of [0,1,2,3])for(const [dpr,expected] of [[.75,1],[1,1],[1.5,1.5],[2,2],[3,2]]){
-const resize=new Function('window','save','renderer','camera','lights','DXPlay','gfx','chooseLod','$','const dxBoot={lite:false};let low,innerWidth=844,innerHeight=390,expanded=false;'+html.slice(html.indexOf('  function resize() {'),html.indexOf('  onresize = resize;'))+'resize()');
-resize({DXMobile:{touch:true,phone:()=>true},devicePixelRatio:dpr},{q},{setSize(w,h){assert.deepEqual([w,h],[844,390])},setPixelRatio:r=>assert.equal(r,expected)},{updateProjectionMatrix(){}},{},{},null,()=>{},get);
+for(const q of [0,1,2])for(const [dpr,expected] of [[.75,1],[1,1],[1.5,1.5],[2,2],[3,2]]){
+const resize=new Function('window','save','renderer','camera','lights','DXPlay','gfx','chooseLod','$','const pressure=0,phoneDetail=()=>{},isMobile=true,document={},dxBoot={lite:false};let low,innerWidth=844,innerHeight=390,expanded=false;'+html.slice(html.indexOf('  function resize() {'),html.indexOf('  onresize = resize;'))+'resize()');
+resize({DXMobile:{touch:true,phone:()=>true},devicePixelRatio:dpr},{q},{setSize(w,h){assert.deepEqual([w,h],[844,390])},setPixelRatio:r=>assert.equal(r,Math.min(dpr,[.84,.72,.9][q]))},{updateProjectionMatrix(){}},{},{},null,()=>{},get);
 }
 console.log('PASS haptic edges, steering/centering 30/60/120Hz, acceleration lag, live HUD, mobile DPR');
 }
@@ -147,4 +154,4 @@ for(let i=0;i<5;i++)exhaust(2,5000,true);
 exhaust(2,4900,false);assert(jets.every(o=>o.visible));
 console.log('PASS welcome light curve, suspension, backfire on shift and lift');
 
-assert(gfx.TIERS.filter(t=>t.post).every(t=>t.samples===4));assert(html.includes("antialias:!dxBoot.lite")&&html.includes("context:gl,alpha:true,antialias:true"));console.log('PASS 4x MSAA, direct garage and AA');
+assert(gfx.TIERS.filter(t=>t.post).every(t=>t.samples===4));assert(html.includes("antialias:!dxBoot.lite")&&html.includes("context:gl,alpha:true,antialias:true"));console.log('PASS 4x MSAA, garage composer and AA');

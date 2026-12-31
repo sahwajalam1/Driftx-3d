@@ -15,12 +15,12 @@ for(const fps of [30,60,120]){
       clock+=1000/fps;api.swoop(1/fps);
       if(i<fps*1.2)assert(api.current());
       assert(camera.fov>=last&&camera.fov<=60);last=camera.fov;
-      if(i===fps*.6)assert(Math.abs(camera.fov-47)<1e-6);
+      if(i===fps*.6)assert(Math.abs(camera.fov-(cam===2?47:38.5))<1e-6);
    }
    if(api.current())api.swoop(1/fps);
    assert(!api.current());
-   assert(camera.position.distanceTo(new T.Vector3(47,[3.35,6.3,2.05][cam],[8.25,11,6.3][cam]))<.0001);
-   assert.equal(camera.fov,60);
+   assert(camera.position.distanceTo(new T.Vector3(cam===0?47.43:47,[1.94,5.3,2.05][cam],[7.35,11,6.3][cam]))<.0001);
+   assert.equal(camera.fov,cam===2?60:43);
  }
 }
 console.log('PASS all 3 chase distances and FOV endpoints at 30/60/120 fps');
@@ -31,10 +31,10 @@ const pose=eval('(rear,v)=>{'+source.slice(source.indexOf('    const backwards=r
 for (cam=0;cam<3;cam++){
  pose(false,20);
  assert.equal(cockpit.hidden,cam!==2);
- assert.equal(camera.position.z,[8.25,11,0][cam]);
- assert.equal(camera.position.y,[3.35,6.3,1.17][cam]);
- assert.equal(camera.near,cam===2?2.5:.06);
- pose(true,20);assert(cockpit.hidden&&camera.position.z<0&&camera.near===.06);
+ assert.equal(camera.position.z,[7.35,-2.54,0][cam]);
+ assert.equal(camera.position.y,[1.94,.61,1.17][cam]);
+ assert.equal(camera.near,.055);
+ pose(true,20);assert(cockpit.hidden&&camera.position.z<0&&camera.near===.055);
  pose(false,-2);assert(cockpit.hidden&&camera.position.z<0);
 }
 const panel=$('panel'),playing=true,clearInputs=()=>{},race=()=>{};

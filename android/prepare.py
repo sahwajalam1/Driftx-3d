@@ -9,9 +9,9 @@ root = folder.parent
 subprocess.run([sys.executable, str(root / 'build.py')], check=True)
 out = folder / 'assets'
 out.mkdir(exist_ok=True)
-for path in ('hdri','maps','models','draco'):
+for path in ('hdri','maps','models','draco','textures'):
     shutil.copytree(root/path, out/path, dirs_exist_ok=True)
-for path in ('credits.html','icon-192.png','MESHOPT-LICENSE.md','THREE-LICENSE.txt'):
+for path in ('credits.html','icon-192.png','MESHOPT-LICENSE.md','SOCKET-LICENSE.txt','THREE-LICENSE.txt'):
     shutil.copyfile(root/path,out/path)
 s = (root/'index.html').read_text(encoding='utf-8')
 s=s.replace(' const button=document.getElementById("installDX");',' if(window.DXPhoto)return;\n const button=document.getElementById("installDX");')

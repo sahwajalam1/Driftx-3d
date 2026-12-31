@@ -106,7 +106,7 @@ function createChallenge(){
     car.updateMatrixWorld(true);
     const inverse=car.matrixWorld.clone().invert();
     car.traverse(o=>{
-      if(!o.isMesh||!/painttnr|glasswind|^glass$|^sidetyre$|^red_glass$|^emit$/i.test(o.material.name))return;
+      if(!o.isMesh||!/painttnr|carpaint|mm_ext1|mm_windows|tire|tyre|glasswind|^glass$|^sidetyre$|^red_glass$|^emit$/i.test(o.material.name))return;
       local.multiplyMatrices(inverse,o.matrixWorld);
       const g=o.geometry,p=g.attributes.position,idx=g.index;
       for(let i=0;i<(idx?idx.count:p.count);i++){

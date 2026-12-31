@@ -294,3 +294,45 @@ body.play #race #pedals #handbrake.held{color:#ffc7a7;border-color:#f3ad82;box-s
 #effects{max-height:92vh;max-height:92dvh;touch-action:pan-y}
 #effects label,#effects p{touch-action:pan-y}
 #effects #done{position:sticky;bottom:0;background:#184368}
+/* Avoid recompositing the scene through multiple live blur layers while driving. */
+body.leanDX.play #race button,body.leanDX.play #race #handwheel{
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background-color:rgba(12,14,18,.78);
+}
+#networkDX,#finishDX{color:white;background:#0b121cee;border:1px solid #ffffff30;border-radius:20px;padding:20px;width:min(360px,88vw);max-height:90dvh;overflow:auto;touch-action:pan-y;font:14px system-ui}
+.dxCard::backdrop{background:#060a10a8}
+.dxCard small{letter-spacing:.18em;color:#e8c089}
+.dxCard h2{margin:10px 0}
+.dxCard label{display:flex;align-items:center;justify-content:space-between;margin:4px 0}
+.dxCard input{border:1px solid #ffffff32;background:#ffffff0c;color:white;padding:8px;border-radius:7px;user-select:text;touch-action:auto;width:68%}
+.dxCard button,#race #stageActions button,#race #onlineLabel,#race #jumpStrip,#garage #stripGo{color:#fff;background:#0b1524e6;border:1px solid #ffffff40;border-radius:10px;padding:9px;font:600 12px system-ui}
+#finishStats{white-space:pre-line;line-height:1.9;font-variant-numeric:tabular-nums}
+#netClose{float:right}
+#race #stageActions,#race #raceClock,#swapStatus{position:absolute;z-index:10;left:50%;transform:translateX(-50%);top:25%;white-space:nowrap;border-radius:12px;background:#080d16db;padding:5px;font:bold 18px system-ui;color:#fff}
+#race #raceClock{padding:9px 16px}
+#swapStatus{top:70%;font-size:14px}
+#race #stageActions #aiStart,#garage #stripGo{color:#ffd79d;border-color:#e0bb7888}
+#race #netDock{position:absolute;left:var(--padL);top:calc(max(14vh,48px) + clamp(68px,24vh,142px) + 21px);z-index:5;display:flex;gap:3px}
+#race #onlineLabel,#race #jumpStrip{padding:7px;font-size:10px}
+#tags .peer{position:absolute;left:0;top:0;background:#121a28d9;color:white;font:600 12px system-ui;padding:5px 9px;border-radius:8px;pointer-events:none}
+.inCabin #race #dial,#race #cockpit{display:none!important}
+#race [hidden],#garage [hidden]{display:none!important}
+@media(max-width:700px),(max-height:420px){#garage #stripGo{padding:6px}#race #netDock{top:calc(max(14vh,48px) + clamp(68px,24vh,142px) + 16px)}}
+body.leanDX #race button,body.leanDX #garage button{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#garage #loopGo{color:#c3e6fc;background:#101c2be8;border:1px solid #90cfe573;padding:10px;border-radius:10px;font:600 12px system-ui;letter-spacing:.04em}
+@media(max-height:500px),(max-width:740px){
+ #garage footer .driveActions{display:grid;grid-template-columns:repeat(2,auto);gap:4px;align-items:stretch;max-width:45vw}
+ #garage #loopGo,#garage #stripGo,#garage #cityDrive{padding:7px;font-size:10px}
+ #garage footer .driveActions #go{grid-column:1/-1}
+ #garage footer .driveActions #cityDrive:nth-last-child(2){grid-column:1/-1}
+ #garage #pairDX{font-size:10px;padding:7px}
+}
+#gfxChoice{width:min(400px,92vw);padding:20px;background:rgba(12,16,23,.97);border:1px solid #ffffff30;color:#f6f7f8;border-radius:18px;font:14px system-ui}
+#gfxChoice h2{font-weight:500;font-size:22px}
+#gfxClose{float:right;min-width:40px;min-height:40px}
+#gfxChoice .gfxOptions{display:flex;gap:7px}
+#gfxChoice [data-level]{flex:1;padding:15px 2px;font-size:15px}
+#gfxChoice [data-level][aria-pressed=true]{border-color:#f3c987;background:#483720;color:#ffda9c}
+#gfxChoice span{display:block;margin-top:5px;font-size:11px;font-weight:400;color:#bcc8d3}
+#gfxAdaptRow{margin-top:14px}
+#gfxAdaptRow[hidden]{display:none}
+#gfxChoice #gfxAdapt{width:20px;height:20px;accent-color:#e6b873}

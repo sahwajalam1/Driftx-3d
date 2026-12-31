@@ -9,7 +9,9 @@ function binTriangle(map,t,a,b,c,pad){
       map.get(k).push(t);
     }
 }
-function indexStreet(mesh,road){
+function indexStreet(mesh,road,onlyFloor=false){
+  const label=mesh.name+' '+(mesh.material?.name||'');
+  const floorOnly=onlyFloor||/(road|pavement|asphalt|lane|highway|ground|decal|stripe|line_mark|shadow|cutout)/i.test(label);
   const {index,attributes:{position:pos}}=mesh.geometry;
   const pts=[new T.Vector3(),new T.Vector3(),new T.Vector3()];
   for(let i=0;i<(index?index.count:pos.count);i+=3){
@@ -20,7 +22,7 @@ function indexStreet(mesh,road){
     const det=ux*vz-uz*vx,side=Math.hypot(uy*vz-uz*vy,ux*vy-uy*vx);
     if(det<-.00001&&side<abs(det)*.62&&(road||lo>-.4&&hi<.48)){
       binTriangle(pavement,{x:a.x,y:a.y,z:a.z,ux,uy,uz,vx,vy,vz,inv:1/det},a,b,c,0);
-    }else if(hi-lo>.18&&abs(det)<side*.48){
+    }else if(!floorOnly&&hi-lo>.28&&abs(det)<side*.32){
       binTriangle(facades,{lo,hi,pts:pts.map(p=>p.clone())},a,b,c,3);
     }
   }
@@ -38,6 +40,7 @@ function deckRay(x,z,y,limit=.48){
   return best;
 }
 function surfaceY(x,z,y=0,range=.55){
+  if(typeof maha!=="undefined"&&maha&&x< -850&&z< -1700)return passHeight(x,z);
   if(ridge)return DXPlay.altitude(Math.atan2(z,x));
   if(z>-455||!hasDistrict)return 0;
   const h=deckRay(x,z,y,range);
@@ -53,12 +56,20 @@ function slope(obj,yaw){
   obj.rotation.z=Math.atan((fr+rr-fl-rl)/3.24);
   if(!ridge)obj.position.y=max(y,(fl+fr+rl+rr)*.25)+.012;
 }
+function atStreetExit(u,w){
+  if(typeof M==='undefined')return true;
+  if(M.tokyo)return w< -2290&&abs(u+810)<28;
+  return (w> -658&&abs(u-92)<40)||(abs(w+620)<19)||(abs(u-145)<11&&abs(w+717)<20);
+}
 function followDeck(){
-  if(!hasDistrict||z>-455){state.elevation=surfaceY(x,z);return}
+  if(!hasDistrict||z>-455){state.elevation=surfaceY(x,z);state.onStreet=false;return}
+  if(typeof maha!=="undefined"&&maha&&(x< -460||z< -1730)){
+    state.onStreet=false;state.elevation=passHeight(x,z);state.supportX=x;state.supportZ=z;return;
+  }
   const y=state.elevation;
   let h=deckRay(x,z,y,.48);
   // A seam under the chassis may still have support on both axles.
-  if(!Number.isFinite(h)&&abs(y)>.04){
+  if(!Number.isFinite(h)&&(state.onStreet||abs(y)>.04)){
     const s=sin(yaw),c=cos(yaw);
     const sample=(u,w)=>deckRay(x+u*c+w*s,z-u*s+w*c,y,1.35);
     const fl=sample(-.81,-1.42),fr=sample(.81,-1.42),rl=sample(-.81,1.42),rr=sample(.81,1.42);
@@ -66,11 +77,20 @@ function followDeck(){
     const rear=Number.isFinite(rl+rr)?(rl+rr)/2:Number.isFinite(rl)?rl:rr;
     if(abs((front+rear)/2-y)<.48)h=(front+rear)/2;
   }
+  if(!Number.isFinite(h)&&state.onStreet&&typeof M!=="undefined"){
+    // Bridge short cracks only when a matching-height landing is in front.
+    const dir=v<0?-1:1;
+    for(let d=1;d<=3;d+=1){
+      const ahead=deckRay(x-dir*d*sin(yaw),z-dir*d*cos(yaw),y,.45);
+      if(Number.isFinite(ahead)){h=y;break}
+    }
+    if(!M.tokyo&&abs(y)<.3&&x>=-415&&x<=755&&z>=-1440&&z<=-480)h=Number.isFinite(h)?h:0;
+  }
   if(Number.isFinite(h)){
-    state.elevation=h;
+    state.onStreet=true;state.elevation=h;
     state.supportX=x;state.supportZ=z;
-  }else if(abs(y)<.48){
-    state.elevation=0;state.supportX=x;state.supportZ=z;
+  }else if(abs(y)<.48&&(!state.onStreet||atStreetExit(x,z))){
+    state.onStreet=false;state.elevation=0;state.supportX=x;state.supportZ=z;
   }else if(Math.hypot(x-state.supportX,z-state.supportZ)>1.2){
     // Let tyres bridge small cracks, then stop at the last supported position.
     x=state.supportX;z=state.supportZ;
@@ -80,20 +100,23 @@ function followDeck(){
 }
 function cityWalls(){
   if(!hasDistrict||z>-455)return;
+  if(typeof M!=='undefined'&&M.tokyo&&z< -2328&&abs(x+810)<10)return;
   const faces=facades.get(cellKey(x,z));
   if(!faces)return;
   const cut=state.elevation+.91;
   for(const t of faces){
-    if(t.lo>cut||t.hi<cut)continue;
+    // Include low parapets and guardrails. Ignore pavement seams and door lintels.
+    const probe=Math.min(cut,t.hi-.012);
+    if(t.lo>probe||probe<state.elevation+.32)continue;
     let ax,az;
     for(let j=0;j<3;j++){
       const a=t.pts[j],b=t.pts[(j+1)%3];
-      if((a.y<cut)===(b.y<cut))continue;
-      const f=(cut-a.y)/(b.y-a.y),u=a.x+(b.x-a.x)*f,w=a.z+(b.z-a.z)*f;
+      if((a.y<probe)===(b.y<probe))continue;
+      const f=(probe-a.y)/(b.y-a.y),u=a.x+(b.x-a.x)*f,w=a.z+(b.z-a.z)*f;
       if(ax===undefined){ax=u;az=w;continue}
       if(x<min(u,ax)-3||x>max(u,ax)+3||z<min(w,az)-3||z>max(w,az)+3)break;
       const len=Math.hypot(u-ax,w-az);
-      if(len>.01)resolveContact(boxAt((ax+u)*.5,(az+w)*.5,Math.atan2(u-ax,w-az),.035,len*.5));
+      if(len>.07)resolveContact(boxAt((ax+u)*.5,(az+w)*.5,Math.atan2(u-ax,w-az),.02,len*.5-.025));
       break;
     }
   }
@@ -136,37 +159,6 @@ function cutGround(){
 // Shared shader state for the city asphalt. Reuse the filtered HDR panorama
 // for specular reflections instead of drawing the whole city a second time.
 const wetUniforms={dxWater:{value:0},dxTime:{value:0},dxCarPos:{value:new T.Vector3()},dxRear:{value:new T.Vector3()},dxBrake:{value:0}};
-function roadFinish(base){
-  const road=new T.MeshStandardMaterial({
-    map:base.map,color:base.color,vertexColors:base.vertexColors,side:T.DoubleSide,
-    roughness:.88,metalness:.02,envMapIntensity:.35,alphaTest:base.alphaTest
-  });
-  road.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,wetUniforms);
-    shader.vertexShader='varying vec3 dxPos;\n'+shader.vertexShader.replace('#include <project_vertex>',
-      '#include <project_vertex>\n dxPos=(modelMatrix*vec4(transformed,1.)).xyz;');
-    shader.fragmentShader='varying vec3 dxPos; uniform vec3 dxCarPos, dxRear; uniform float dxWater,dxTime,dxBrake;\n'+shader.fragmentShader
-    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-      vec2 dxUV=dxPos.xz;
-      float dxPool=.5+.25*sin(dot(dxUV,vec2(.71,.42)))+.25*sin(dot(dxUV,vec2(-.52,.89)));
-      float wetness=dxWater*(.6+.4*smoothstep(.22,.76,dxPool));
-      diffuseColor.rgb*=1.-.32*wetness;
-      roughnessFactor=mix(roughnessFactor,.105,wetness);`)
-    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-      if(dxWater>.01){
-        vec2 wave=sin(dxUV*14.+vec2(dxTime*5.,dxTime*3.))+sin(dxUV.yx*6.-dxTime*2.);
-        normal=normalize(normal+wetness*.019*(mat3(viewMatrix)*vec3(wave.x,0.,wave.y)));
-      }`)
-    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-      vec3 rel=dxPos-dxCarPos;
-      float trail=dot(rel,dxRear);
-      float lateral=abs(dot(rel.xz,vec2(dxRear.z,-dxRear.x)));
-      float lamp=exp(-3.*abs(lateral-.77)-.47*abs(trail-2.7)-abs(rel.y));
-      totalEmissiveRadiance+=vec3(1.,.016,.004)*lamp*wetness*dxBrake;`);
-  };
-  base.dispose();
-  return road;
-}
 function wetFrame(dt){
   state.covered=fx.rain&&hasDistrict&&z< -455&&Number.isFinite(deckRay(x,z,state.elevation+19,16.6));
   const u=wetUniforms;

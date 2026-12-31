@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
     />
-    <title>Drift X • BMW M4 | Powered by UMAR</title>
+    <title>Drift X • Garage | Powered by UMAR</title>
     <meta name="description" content="Drift supercars on coastal, night city and mountain tracks. Free browser game for phones and desktop, no install or account." />
     <meta name="theme-color" content="#0b0d12" />
     <link rel="manifest" href="./manifest.json"/>
@@ -825,12 +825,12 @@ body {
 #boot #jsnote{color:#ffca94}
 </style>
 <div id="boot"><main>
-<div class="sub">BMW M4 &nbsp; / &nbsp; Powered by UMAR</div>
+<div class="sub">DRIFTX &nbsp; / &nbsp; Powered by UMAR</div>
 <div class="logo">DRIFT <i>X</i></div>
 <progress aria-label="Game loading" id="meter" max="100" value="0"></progress>
 <output id="percent">0%</output><p id="statusDX" role="status">Loading game…</p>
 <p id="jsnote">Use START.bat to run the local game.</p>
-<div id="rescue" hidden><button id="easy">Lite Mode</button><button id="again">Retry</button></div>
+<div id="rescue" hidden><button id="easy">Lite Mode</button><button id="again">Retry</button><button id="safeGarage">BMW · Hongcity</button></div>
 </main></div>
 <script>
 window.dxBoot=(()=>{
@@ -839,6 +839,13 @@ window.dxBoot=(()=>{
  const lite=location.hash==='#lite';
  get('easy').hidden=lite;
  get('easy').onclick=()=>{location.hash='lite';location.reload()};
+ get('safeGarage').onclick=()=>{
+   try{
+     const d=JSON.parse(localStorage.dxPlay||'{}');
+     localStorage.dxPlay=JSON.stringify({...d,vehicle:'bmw',map:14,tokyoDefault:1,mode:0});
+   }catch{}
+   location.reload();
+ };
  get('again').onclick=()=>{location.hash='';location.reload()};
  let error=false,done=false;
  const fail=()=>{
@@ -858,7 +865,7 @@ window.dxBoot=(()=>{
      const total=e.total||(which==="car"?2555488:4560000);
      fractions[which]=Math.min(1,e.loaded/total);
      progress(10+29*fractions.car+51*fractions.sky);
-     if(bar.value>=90&&!error)msg.textContent="Decoding BMW M4 and preparing lighting…";
+     if(bar.value>=90&&!error)msg.textContent="Decoding car and preparing lighting…";
    };
  }
  return {lite,fail,track,async step(n,text){
@@ -881,15 +888,36 @@ window.dxBoot=(()=>{
       <span>Your drive will resume automatically.</span>
       <button id="unrotate">Back to garage</button>
     </div>
+    <dialog class="dxCard" id="networkDX">
+      <button id="netClose" aria-label="Close">✕</button>
+      <small>DRIFT X &nbsp; / &nbsp; LIVE</small><h2>Join a room</h2>
+      <label>Driver<input id="nameDX" maxlength="18" placeholder="Driver"></label>
+      <label>Room<input id="roomDX" maxlength="20" placeholder="lobby"></label>
+      <label>Server<input id="hostDX" type="url" placeholder="Same origin or https://…"></label>
+      <p id="netStatus">Online play shares your name and car position.</p>
+      <button id="netJoin">Connect</button> <button id="netLeave">Disconnect</button>
+    </dialog>
+    <dialog class="dxCard" id="finishDX"><small>DRIFT X &nbsp; / &nbsp; 402 M</small><h2 id="finishHeadline"></h2><p id="finishStats"></p><button id="finishClose">Back to staging</button></dialog>
+    <dialog class="dxCard" id="gfxChoice" aria-label="Graphics quality">
+      <form method="dialog"><button aria-label="Close" id="gfxClose">✕</button></form>
+      <small>DRIFT X &nbsp; / &nbsp; DISPLAY</small><h2>Graphics</h2>
+      <div class="gfxOptions">
+        <button data-level="1">Smooth<span>Faster play</span></button>
+        <button data-level="0">HD<span>Balanced</span></button>
+        <button data-level="2">Ultra HD<span>More detail</span></button>
+      </div>
+      <label id="gfxAdaptRow">Adaptive performance<input id="gfxAdapt" type="checkbox"></label>
+    </dialog>
     <section id="garage">
+      <span id="swapStatus" hidden></span>
       <div id="versus"><b>VS</b><button>1v1</button><button>2v2</button><button>3v3</button><button>4v4</button></div>
       <header>
         <div>
           <strong>DRIFT <i>X</i></strong
-          ><small>BMW M4 <span id="coins"></span></small>
+          ><small><span id="carTitle">BMW M4</span> <span id="coins"></span></small>
         </div>
         <div>
-          <button id="installDX" hidden>Install</button> <button id="graphics">FX</button> <button id="quality">Auto</button>
+          <button hidden id="pairDX">Laptop Sync</button><button id="installDX" hidden>Install</button> <button id="graphics">FX</button> <button id="quality">Auto</button>
           <button id="help">How to play</button>
         </div>
       </header>
@@ -904,11 +932,15 @@ window.dxBoot=(()=>{
           <div id="tabs"></div>
           <div id="options"></div>
         </div>
-        <div class="driveActions"><button id="cityDrive" hidden>Hongcity</button><button id="go">DRIVE</button></div>
+        <div class="driveActions"><button id="loopGo" hidden>MAHA LOOP</button><button id="stripGo" hidden>¼ mile</button><button id="cityDrive" hidden>Hongcity</button><button id="go">DRIVE</button></div>
       </footer>
-      <nav id="legal"><span>Powered by UMAR</span><a href="./credits.html" target="_blank" rel="noopener">BMW M4 · knitro_builds ↗</a></nav>
+      <nav id="legal"><span>Powered by UMAR · v1.8.3</span><a href="./credits.html" target="_blank" rel="noopener">Credits ↗</a></nav>
     </section>
     <section id="race">
+      <div id="netDock"><button id="onlineLabel">Online</button><button id="jumpStrip">¼ mile</button></div>
+      <div id="tags"></div>
+      <div id="stageActions" hidden><button id="aiStart">Start Drag Race</button> <button id="pvpStart" hidden>Race online</button></div>
+      <div id="raceClock" hidden></div>
       <span id="bankPop" hidden></span><div id="reward" role="status"></div><div id="ghostTime"></div>
       <div id="score"><span id="points">0</span><small id="best"></small></div><div id="fps"></div>
       <div id="tools">
@@ -1046,7 +1078,8 @@ window.DXPlay = (() => {
   ];
 
   const $ = (id) => document.getElementById(id);
-  MAPS.push({...MAPS[12],name:"Hongcity",cityStart:true});
+  MAPS.push({...MAPS[12],name:"Maha · Hongcity",cityStart:true});
+  MAPS.push({...MAPS[12],name:"Tokyo",cityStart:true,tokyo:true});
   let data = { coins: 0, owned: [], map: 14, mode: 0, tilt: false };
   try {
     Object.assign(data, JSON.parse(localStorage.dxPlay));
@@ -1056,8 +1089,8 @@ window.DXPlay = (() => {
       localStorage.dxPlay = JSON.stringify(data);
     } catch {}
   };
-  if(!data.cityStartVersion||!MAPS[data.map]){
-    data.map=14;data.mode=0;data.cityStartVersion=1;persist();
+  if(!data.maha18||!MAPS[data.map]){
+    data.map=14;data.mode=0;data.maha18=1;persist();
   }
   const mapIndex=Number(data.map);
 
@@ -1186,16 +1219,16 @@ window.DXGfx = (() => {
   // tier: 0 Low, 1 Auto (desktop), 2 High, 3 Ultra
   const TIERS = [
     { name: "Low", ratio: 1, post: false, samples: 0, shadow: 0, smoke: 140, bloom: 0 },
-    { name: "Medium", ratio: 1, post: true, samples: 4, shadow: 1024, smoke: 320, bloom: 3 },
+    { name: "Medium", ratio: 1, post: true, samples: 4, shadow: 2048, smoke: 320, bloom: 3 },
     { name: "High", ratio: 1.25, post: true, samples: 4, shadow: 2048, smoke: 600, bloom: 4 },
-    { name: "Ultra", ratio: 1.75, post: true, samples: 4, shadow: 4096, smoke: 900, bloom: 5 },
+    { name: "Ultra", ratio: 1.75, post: true, samples: 4, shadow: 2048, smoke: 900, bloom: 5 },
   ];
   function create(ctx) {
     const api = { ctx, tier: 1, TIERS };
     const systems = factories.map((f) => f(api)).filter(Boolean);
     const call = (name, ...args) => systems.forEach((s) => s[name]?.(...args));
     api.quality = (tier) => {
-      api.tier = tier;
+      if(window.DXMobile.isMobile)tier=0;api.tier = tier;
       call("quality", TIERS[tier]);
     };
     api.carBuilt = () => call("carBuilt");
@@ -1205,267 +1238,18 @@ window.DXGfx = (() => {
     api.render = (dt, state) => {
       call("update", dt, state);
       const post = systems.find((s) => s.render);
-      if (TIERS[api.tier].post && post) post.render(dt, state);
-      else {ctx.renderer.render(ctx.scene, ctx.camera);call("edges",dt,state)}
+      post.render(dt,state);
     };
-    // Render the showroom directly to the antialiased canvas at full density.
-    api.preview=()=>{
-      ctx.renderer.setRenderTarget(null);
-      ctx.renderer.render(ctx.scene,ctx.camera);
-    };
-    api.still = (look) => {
-      if (!TIERS[api.tier].post) api.quality(2);
-      const post = systems.find((s) => s.render);
-      post.render(0, { v: 0 }, look);
-    };
+    api.preview=()=>systems.find(s=>s.render).render(0,{v:0},{dof:.28});
+    api.still=look=>systems.find(s=>s.render).render(0,{v:0},look);
     return api;
   }
   return { use: (f) => factories.push(f), create, TIERS };
 })();
 </script>
-    <script>/* HDR render target with MSAA, camera motion blur, colour grade,
-   soft highlight roll-off and adaptive resolution. */
-DXGfx.use((api) => {
-  const { T, renderer, scene, camera, car, fx } = api.ctx;
-  const float =
-    renderer.extensions.has("EXT_color_buffer_float") ||
-    renderer.extensions.has("EXT_color_buffer_half_float");
-  const type = float ? T.HalfFloatType : T.UnsignedByteType;
-  let rt = null,
-    first = true,
-    scale = 1,
-    slow = 0,
-    frames = 0;
-  const screen = new T.Scene(),
-    ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1),
-    quad = new T.Mesh(new T.PlaneGeometry(2, 2));
-  screen.add(quad);
-  const previous = new T.Matrix4(),
-    vp = new T.Matrix4(),
-    reproject = new T.Matrix4(),
-    size = new T.Vector2();
-  const vertexShader = `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`;
-  const bloom=new UnrealBloomPass(new T.Vector2(128,128),0.2,0.3,1.3);
-  let bloomW=0,bloomH=0;
-  // A separate, depth-tested emission mask excludes even bright HDR reflections.
-  const lamps=new T.Scene(), sources=[];
-  lamps.background=new T.Color(0);
-  const mask=new T.WebGLRenderTarget(2,2,{type});
-  function collectLamps(){
-    lamps.clear();
-    for(const {proxy} of sources)proxy.material.dispose();
-    sources.length=0;
-    car.traverse(mesh=>{
-      if(!mesh.isMesh)return;
-      const m=mesh.material;
-      if(!/^(emit|red_glass|wmit_red)$/i.test(m.name))return;
-      const material=new T.ShaderMaterial({
-        side:m.side,
-        defines:m.emissiveMap?{HAS_MAP:1}:{},
-        uniforms:{depth:{value:null},resolution:{value:new T.Vector2()},
-          emission:{value:new T.Color()},pattern:{value:m.emissiveMap}},
-        vertexShader:`varying vec2 tex;
-          void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-        fragmentShader:`varying vec2 tex;
-          uniform sampler2D depth,pattern;
-          uniform vec2 resolution;
-          uniform vec3 emission;
-          void main(){
-            if(gl_FragCoord.z>texture2D(depth,gl_FragCoord.xy/resolution).r+0.00001)discard;
-            vec3 c=emission;
-            #ifdef HAS_MAP
-              c*=texture2D(pattern,tex).rgb;
-            #endif
-            gl_FragColor=vec4(c,1.);
-          }`
-      });
-      const proxy=new T.Mesh(mesh.geometry,material);
-      proxy.matrixAutoUpdate=false;
-      lamps.add(proxy);
-      sources.push({mesh,proxy});
-    });
-  }
-  function renderLamps(w,h,dt){
-    mask.setSize(w,h);
-    for(const {mesh,proxy} of sources){
-      proxy.geometry=mesh.geometry;
-      proxy.matrix.copy(mesh.matrixWorld);
-      proxy.matrixWorldNeedsUpdate=true;
-      proxy.visible=mesh.visible && mesh.material.visible;
-      for(let o=mesh.parent;o;o=o.parent)if(!o.visible)proxy.visible=false;
-      const m=mesh.material,u=proxy.material.uniforms;
-      u.depth.value=rt.depthTexture;
-      u.resolution.value.set(w,h);
-      u.emission.value.copy(m.emissive).multiplyScalar(m.emissiveIntensity);
-      // Compensate for low red luminance in the mask only during braking.
-      if(m.name.toLowerCase()!=="emit" && m.emissiveIntensity>1)u.emission.value.multiplyScalar(1.35);
-    }
-    renderer.setRenderTarget(mask);
-    renderer.render(lamps,camera);
-    bloom.render(renderer,null,mask,dt,false);
-    // Only the blurred texture is added. The original lamps are already in rt.
-    final.uniforms.halo.value=bloom.renderTargetsHorizontal[0].texture;
-  }
-  function draw(material, out) {
-    quad.material = material;
-    renderer.setRenderTarget(out);
-    renderer.render(screen, ortho);
-  }
-  const final = new T.ShaderMaterial({
-    depthTest: false,
-    depthWrite: false,
-    uniforms: {
-      halo: { value: null },
-      frameMap: { value: null },
-      depthMap: { value: null },
-      motion: { value: reproject },
-      grade: { value: 0 },
-      shutter: { value: 0 },
-      carDist: { value: 7 },
-      nearFar: { value: new T.Vector2() },
-      rush: { value: 0 },
-      clockSec: { value: 0 },
-      expo: { value: 1 },
-      dof: { value: 0 },
-      lut: { value: 0 },
-    },
-    vertexShader,
-    fragmentShader: `
-varying vec2 v;uniform sampler2D frameMap,depthMap,halo;uniform mat4 motion;
-uniform float grade,shutter,carDist,rush,clockSec,expo,dof,lut;uniform vec2 nearFar;
-vec3 rolloff(vec3 c){vec3 k=.75+.25*(1.-exp(-max(c-.75,0.)/.25));return mix(c,k,step(.75,c));}
-void main(){
- float depth=texture2D(depthMap,v).x;
- vec4 prev=motion*vec4(v*2.-1.,depth*2.-1.,1.);
- vec2 delta=prev.xy/max(.01,prev.w)*.5+.5-v;
- delta*=min(.045/max(.0001,length(delta)),1.)*shutter;
- float dist=nearFar.x*nearFar.y/(nearFar.y-depth*(nearFar.y-nearFar.x));
- if(dist<carDist+3.2) delta=vec2(0.);
- vec3 c=texture2D(frameMap,v).rgb;
- float count=1.;
- if(shutter>.01&&depth<.99999&&length(delta)>.0007){
-  for(int i=1;i<=6;i++){vec2 p=v+delta*float(i)/6.;
-   float w=1.-smoothstep(.0004,.002,abs(texture2D(depthMap,p).x-depth));
-   c+=texture2D(frameMap,p).rgb*w;count+=w;}}
- c/=count;
- c+=texture2D(halo,v).rgb;
- if(dof>0.){
-  // Depth of field: blur grows with distance from the car.
-  float blur=clamp(abs(dist-carDist)/(carDist*1.8)-.12,0.,1.)*dof*.014;
-  vec3 sum=c;float n=1.;
-  for(int i=1;i<=24;i++){float a=float(i)*2.39996,q=sqrt(float(i)/24.);
-   sum+=texture2D(frameMap,v+vec2(cos(a),sin(a)*1.6)*q*blur).rgb;n+=1.;}
-  c=sum/n;
- }
- // Speed effects: edge colour fringing and streaks, centre left clean.
- vec2 r=v-vec2(.5,.52);float edge=smoothstep(.22,.68,length(r))*rush;
- if(edge>.001){
-  vec2 off=r*.012*edge;
-  c.r=mix(c.r,texture2D(frameMap,v+off).r,.85);
-  c.b=mix(c.b,texture2D(frameMap,v-off).b,.85);
-  float ray=atan(r.y,r.x)*38.;
-  float n=fract(sin(floor(ray)*91.7+floor(clockSec*22.)*13.3)*4375.5);
-  c+=vec3(1.,.86,.72)*step(.93,n)*(1.-abs(fract(ray)*2.-1.))*edge*.22;
- }
-
- if(grade<.5)c=c*vec3(1.08,.986,.94)+vec3(.006,.008,.024)*max(1.-c,0.);
- else if(grade>1.5)c=c*vec3(.86,1.,1.13)+vec3(.002,.013,.025);
- c=max(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.12),0.);
- c*=1.-.38*dot(v-.5,v-.5);
- c*=expo;
- float l=dot(c,vec3(.2126,.7152,.0722));
- if(lut>.5&&lut<1.5)c*=mix(vec3(.75,1.05,1.2),vec3(1.22,1.,.78),smoothstep(.05,.5,l));
- else if(lut>1.5&&lut<2.5)c=vec3(pow(l,1.15)*1.1);
- else if(lut>2.5)c=mix(vec3(l),c,.7)*.9+vec3(.035,.028,.02);
- gl_FragColor=vec4(c,1.);
- #include <tonemapping_fragment>
- #include <colorspace_fragment>
-}`,
-  });
-  function target(tier) {
-    rt?.depthTexture.dispose();
-    rt?.dispose();
-    rt = new T.WebGLRenderTarget(2, 2, {
-      type,
-      samples: tier.samples,
-      depthTexture: new T.DepthTexture(2, 2),
-    });
-    final.uniforms.frameMap.value = rt.texture;
-    final.uniforms.depthMap.value = rt.depthTexture;
-    first = true;
-  }
-  return {
-    carBuilt: collectLamps,
-    quality(tier) {
-      scale = 1;
-      slow = frames = 0;
-      if (tier.post) target(tier);
-      else {
-        rt?.depthTexture.dispose();
-        rt?.dispose();
-        mask.dispose();
-        rt = null;
-      }
-    },
-    invalidate() {
-      first = true;
-    },
-    garage() {
-      first = true;
-    },
-    render(dt, state, look) {
-      // Lower the internal resolution if frames stay slow; recover when fast.
-      slow += dt;
-      if (dt > 0 && ++frames >= 36) {
-        const avg = slow / frames;
-        if (avg > 0.0185) scale = Math.max(0.6, scale - 0.1);
-        else if (avg < 0.0158) scale = Math.min(1, scale + 0.1);
-        slow = frames = 0;
-        api.scale = scale;
-      }
-      renderer.getDrawingBufferSize(size);
-      const renderScale = Math.max(scale, Math.min(1,1/(renderer.getPixelRatio?.() || 1)));
-      const w = Math.max(2, Math.round(size.x * renderScale)),
-        h = Math.max(2, Math.round(size.y * renderScale));
-      if (rt.width !== w || rt.height !== h) {
-        rt.setSize(w, h);
-        first = true;
-      }
-      camera.updateMatrixWorld();
-      vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-      reproject.copy(vp).invert().premultiply(previous);
-      const u = final.uniforms;
-      u.shutter.value = first || !fx().speed
-        ? 0
-        : T.MathUtils.clamp((Math.abs(state.v) - 8) / 24, 0, 1) *
-          fx().blur *
-          0.01 *
-          Math.min(1, 0.022 / Math.max(0.001, dt));
-      u.grade.value = fx().grade;
-      u.carDist.value = camera.position.distanceTo(car.position);
-      u.nearFar.value.set(camera.near, camera.far);
-      previous.copy(vp);
-      first = !!look;
-      u.expo.value = look?.expo ?? 1;
-      u.dof.value = look?.dof ?? 0;
-      u.lut.value = look?.lut ?? 0;
-      u.clockSec.value = (u.clockSec.value + dt) % 60;
-      u.rush.value = fx().speed && !look
-        ? T.MathUtils.clamp((Math.abs(state.v) - 24) / 26, 0, 1)
-        : 0;
-      renderer.setRenderTarget(rt);
-      renderer.render(scene, camera);
-      u.halo.value=null;
-      if(float&&fx().bloom&&sources.length){
-        if(w!==bloomW||h!==bloomH){
-          bloom.setSize(Math.max(64,w>>1),Math.max(64,h>>1));bloomW=w;bloomH=h;
-        }
-        renderLamps(w,h,dt);
-      }
-      draw(final, null);
-    },
-  };
-});
+    <script>__SOCKET.MIN__
+</script>
+    <script>__FILM__
 </script>
     <script>/* Track and scenery detail. Visual only: the drivable limits are unchanged,
    and everything solid sits outside the barrier at 14 m. */
@@ -1524,7 +1308,7 @@ DXGfx.use((api) => {
   normals.magFilter = T.LinearFilter;
   normals.minFilter = T.LinearMipmapLinearFilter;
   normals.generateMipmaps = true;
-  normals.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  normals.anisotropy = window.DXMobile.isMobile?1:Math.min(4,renderer.capabilities.getMaxAnisotropy());
   normals.needsUpdate = true;
   const asphalt = world.children[1].material;
   asphalt.bumpMap = null;
@@ -1670,7 +1454,7 @@ DXGfx.use((api) => {
     <script>/* Sun shadows that follow the car, and a richer sunset reflection map. */
 DXGfx.use((api) => {
   const { T, renderer, scene, car, world, sun, ribbon, marks, fx } = api.ctx;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !window.DXMobile.isMobile;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const offset = sun.position.clone();
   scene.add(sun.target);
@@ -1720,8 +1504,8 @@ DXGfx.use((api) => {
     update(dt, s) {
       const on = size > 0 && fx().shadows;
       sun.castShadow = on;
-      catcher.visible = on;
-      if(blob)blob.material.opacity=on?.77:1;
+      catcher.visible = false;
+      if(blob)blob.material.opacity=.75;
       // Snap to shadow texels so edges do not shimmer while moving.
       const step = 52 / (size || 1024),
         x = Math.round(s.x / step) * step,
@@ -1732,7 +1516,7 @@ DXGfx.use((api) => {
     garage() {
       sun.castShadow = !!size&&fx().shadows;
       catcher.visible = false;
-      if (blob) blob.material.opacity = 1;
+      if (blob) blob.material.opacity = .75;
       sun.position.copy(offset);
       sun.target.position.set(0, 0, 0);
     },
@@ -1833,6 +1617,15 @@ gl_FragColor=vec4(vec3(.95,.97,1.),d*a);
     hadGas = false,previousGear=0,previousRPM=0,lockout=0;
   const size = new T.Vector2();
 
+  window.dxPeerSmoke=(obj,speed)=>{
+    if(!limit||!fx().smoke)return;
+    const {x,y,z}=obj.position;
+    const h=Math.atan2(2*(obj.quaternion.w*obj.quaternion.y+obj.quaternion.x*obj.quaternion.z),
+      1-2*(obj.quaternion.x**2+obj.quaternion.y**2));
+    const c=Math.cos(h),n=Math.sin(h);
+    for(const side of [-.86,.86])
+      puff(x+1.4*n+side*c,z+1.4*c-side*n,{heading:h,v:speed,elevation:y},0);
+  };
   function puff(x, z, s,lag) {
     const i = next;
     next = (next + 1) % limit;
@@ -1861,7 +1654,7 @@ gl_FragColor=vec4(vec3(.95,.97,1.),d*a);
   }
   return {
     quality(tier) {
-      limit = tier.smoke;
+      limit = window.DXMobile.isMobile?35:tier.smoke;
       next = 0;
       age.fill(9);
       info.fill(0);
@@ -2150,60 +1943,7 @@ window.DXCar=(()=>{
  }};
 })();
 </script>
-    <script>// Low tier reuses a single narrow framebuffer copy for both sides.
-DXGfx.use(api=>{
-  const {T,renderer,fx}=api.ctx;
-  const size=new T.Vector2(),origin=new T.Vector2(),cam=new T.OrthographicCamera();
-  const u={frameDX:{value:null},side:{value:1},span:{value:.2},power:{value:0},aspectDX:{value:1},blurDX:{value:0},phase:{value:0}};
-  const mat=new T.ShaderMaterial({
-    uniforms:u,depthTest:false,depthWrite:false,toneMapped:false,
-    vertexShader:`varying vec2 band; uniform float side,span;
-      void main(){band=uv;gl_Position=vec4(side*(1.-span)+position.x*span,position.y,0.,1.);}`,
-    fragmentShader:`varying vec2 band;uniform sampler2D frameDX;
-      uniform float side,span,power,blurDX,phase,aspectDX;
-      void main(){
-        vec2 p=vec2(band.x*span+(side>0.?1.-span:0.),band.y)-vec2(.5,.52);
-        float k=power*smoothstep(0.,1.,.5+side*(band.x-.5));
-        vec2 stepDX=p/vec2(span,1.)*k*blurDX*.012;
-        vec3 c=texture2D(frameDX,band).rgb*.4;
-        for(int i=1;i<4;i++) c+=.2*texture2D(frameDX,band-stepDX*float(i)).rgb;
-        p.x*=aspectDX;
-        float a=atan(p.y,abs(p.x))*94.;
-        float seed=fract(sin(floor(a)+side*17.)*4182.);
-        float ray=(1.-smoothstep(.02,.26,abs(fract(a)-.5)))*smoothstep(.6,1.,seed);
-        float pulse=1.-smoothstep(.01,.26,abs(fract(length(p)*2.-phase+seed)-.5));
-        gl_FragColor=vec4(c+k*ray*pulse*vec3(.16,.21,.26),1.);
-      }`
-  });
-  const quad=new T.Mesh(new T.PlaneGeometry(2,2),mat);
-  quad.frustumCulled=false;
-  return {edges(dt,s){
-    const opts=fx();
-    if(!opts.speed)return;
-    const k=T.MathUtils.clamp((Math.abs(s.v)-24)/31+(s.boost?.3:0),0,1);
-    if(!(k>0))return;
-    renderer.getDrawingBufferSize(size);
-    const w=Math.ceil(size.x*.21),h=size.y;
-    let tex=u.frameDX.value;
-    if(!tex||tex.image.width!==w||tex.image.height!==h){
-      tex?.dispose();
-      tex=u.frameDX.value=new T.FramebufferTexture(w,h);
-      tex.minFilter=tex.magFilter=T.LinearFilter;
-    }
-    u.span.value=w/size.x;u.aspectDX.value=size.x/h;
-    u.power.value=k;u.blurDX.value=opts.blur/100;u.phase.value+=dt*(1+k*2);
-    const clear=renderer.autoClear;
-    renderer.autoClear=false;
-    try{
-      for(let side=-1;side<=1;side+=2){
-        renderer.copyFramebufferToTexture(origin.set(side<0?0:size.x-w,0),tex);
-        u.side.value=side;mat.uniformsNeedUpdate=true;
-        renderer.render(quad,cam);
-      }
-    }finally{renderer.autoClear=clear}
-  }};
-});
-/* Drives the car animation and optional rain each frame. */
+    <script>/* Drives the car animation and optional rain each frame. */
 DXGfx.use((api) => {
   const { T, camera, world, sun, scene, fx } = api.ctx;
   const N=900, geo=new T.BufferGeometry(), seeds=new Float32Array(N*6), tips=new Float32Array(N*2);
@@ -2242,7 +1982,6 @@ DXGfx.use((api) => {
   rain.visible = false;
   world.add(rain);
   const road = world.children[1].material,
-    dry = { roughness: road.roughness, metalness: road.metalness, normal: road.normalScale.x },
     hemi = scene.children.find((o) => o.isHemisphereLight),
     bright = [sun.intensity, hemi.intensity];
   let wet = null,
@@ -2251,11 +1990,7 @@ DXGfx.use((api) => {
     if (on === wet) return;
     wet = on;
     rain.visible = on;
-    road.roughness = on ? 0.42 : dry.roughness;
-    road.roughnessMap = road.map;
-    road.metalness = on ? 0.12 : dry.metalness;
-    road.normalScale.setScalar(on ? 0.2 : dry.normal);
-    road.needsUpdate = true;
+    road.normalScale.setScalar(on?.25:.34);
     sun.intensity = on ? bright[0] * 0.55 : bright[0];
     hemi.intensity = on ? bright[1] * 0.72 : bright[1];
   }
@@ -2265,13 +2000,13 @@ DXGfx.use((api) => {
     update(dt, s) {
       window.DXCar.update(dt, s);
       if (s.hit) window.DXCar.hit();
-      window.DXCar.camera(camera, s, dt, fx().speed);
+      if (!document.body.matches(".dxSpecial,.dxReplay")) window.DXCar.camera(camera, s, dt, fx().speed);
       weather(!!fx().rain);
-      if(scene.fog)scene.fog.density=wet?.0062:(DXPlay.mapIndex===10?.005:.0036);
+      if(scene.fog&&!document.body.classList.contains("mahaDrive"))scene.fog.density=.0065;
       rain.visible=wet&&!s.covered;
       if (!rain.visible) return;
       t += dt;
-      const n = api.tier ? N : 300;
+      const n = api.tier ? N : (DXMobile.touch?165:300);
       geo.setDrawRange(0, n * 2);
       u.clockDX.value=t;
       u.originDX.value.copy(api.ctx.car.position);
@@ -2285,9 +2020,11 @@ DXGfx.use((api) => {
 </script>
     <script>/* Synthesised sound: layered engine, turbo, tyres, wind, pops, rain, echo.
    No audio files. Starts only after a user gesture. */
+__POWERTRAIN__
 window.DXAudio = (() => {
   const GEARS = [0, 12, 20, 29, 38, 47, 60];
   function engine(v,throttle=0,sliding=false) {
+    if(window.dxMotor)return engineCurve(window.dxMotor,v,throttle,sliding);
     const s = Math.abs(v);
     let gear = 1;
     while (gear < 6 && s > GEARS[gear]) gear++;
@@ -2394,14 +2131,13 @@ window.DXAudio = (() => {
   }
   const set = (p, v, t = 0.06) => p.setTargetAtTime(v, ac.currentTime, t);
   function voice(rpm, load) {
-    const f = (rpm / 60) * 3, // six cylinders, four-stroke
-      r = rpm / 7800;
+    const p=window.dxMotor||drivetrains.bmw,f=rpm*p.cyl/120,r=rpm/p.limit;
     const mix = [Math.max(0, 1 - r * 2.4), 0.5 + 0.3 * (1 - r), r * r];
     nodes.layers.forEach(({ o, g, ratio }, i) => {
       set(o.frequency, f * ratio, 0.04);
-      set(g.gain, mix[i] * (0.09 + load * 0.09));
+      set(g.gain, p.voice[i] * mix[i] * (0.09 + load * 0.09));
     });
-    set(nodes.tone.frequency, 350 + r * 2600 * (0.45 + load * 0.55));
+    set(nodes.tone.frequency, 350 + r * p.tone * 2600 * (0.45 + load * 0.55));
   }
   function bang(at,level){
     const p=nodes.pop.gain,t=ac.currentTime+at;
@@ -2527,7 +2263,7 @@ window.DXAudio = (() => {
 window.DXUI = (() => {
   const $ = (id) => document.getElementById(id);
   const STUDIOS = [
-    ["Sunset", "", 0xfff4e3, 2.1, 0xffffff, 0x8994b3, 1.85],
+    ["Overcast", "", 0xffeddb, 1.64, 0xdde6f1, 0x767879, 1.22],
     ["Obsidian", "s-dark", 0xffffff, 3, 0x6677aa, 0x08080c, 0.55],
     ["Neon Rain", "s-neon", 0x37d8ff, 2.6, 0xff48c4, 0x161038, 1.3],
     ["White", "s-white", 0xffffff, 1.7, 0xffffff, 0xd8dbe2, 2.3],
@@ -2617,10 +2353,10 @@ window.DXUI = (() => {
         r = zoom / 10;
       camera.position.set(
         car.position.x + Math.sin(a) * r,
-        height / 10,
+        car.position.y+height / 10,
         car.position.z + Math.cos(a) * r,
       );
-      camera.lookAt(car.position.x, 0.6, car.position.z);
+      camera.lookAt(car.position.x, car.position.y+0.6, car.position.z);
       camera.rotateZ((roll * Math.PI) / 180);
       camera.near=.06;
       camera.fov = 45;
@@ -2665,7 +2401,7 @@ window.DXMobile = (() => {
   if (touch) document.body.classList.add("touch");
   addEventListener("contextmenu", (e) => e.preventDefault());
   return {
-    touch,
+    touch,isMobile:touch||/android|iphone|ipad/i.test(navigator.userAgent),
     phone,
     blocked: () => touch && portrait.matches && document.body.classList.contains("play"),
     async enter() {
@@ -2698,14 +2434,14 @@ window.DXMobile = (() => {
     { sin, cos, abs, min, max } = Math,
     clamp = T.MathUtils.clamp;
 
-  const gl=$("view").getContext("webgl2",{alpha:true,antialias:!dxBoot.lite})||
+  const gl=$("view").getContext("webgl2",{alpha:true,powerPreference:"high-performance",antialias:!dxBoot.lite})||
     $("view").getContext("webgl2",{alpha:true,antialias:false});
   if(!gl)throw Error("WebGL 2 is required. Enable browser hardware acceleration.");
   const renderer=new T.WebGLRenderer({canvas:$("view"),context:gl,alpha:true,antialias:true,powerPreference:"high-performance"}),
     scene = new T.Scene(),
     camera = new T.PerspectiveCamera(44, 1, 0.06, 440);
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=0.7;
+  renderer.toneMappingExposure=.96;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   const car = new T.Group(),
     world = new T.Group(),
@@ -2730,11 +2466,17 @@ window.DXMobile = (() => {
     metal = mat(0x9199ad);
   const save={q:0,best:0,tune:{power:90,grip:81,assist:true,color:'stock'}};
   try{Object.assign(save,JSON.parse(localStorage.dxBMW))}catch{}
-  if(dxBoot.lite)save.q=1;
+  if(save.q===3)save.q=2; if(dxBoot.lite)save.q=1;
   const tune=save.tune;
   function persist(){try{localStorage.dxBMW=JSON.stringify(save)}catch{}}
   let tab=0,angle=2.43,playing=false,low=false,keys={},cam=0;
   __LOD_JS__
+  __ASSETS__
+  __MOBILE__
+  if(isMobile&&!save.mobile182){save.mobile182=true;save.q=1;persist()}
+  if(save.adapt===undefined)save.adapt=true;
+  __AUTUMN__
+  __VERGE__
   __PLAYER_JS__
   function button(id, label, action, on, cls = "") {
     let b = document.createElement("button");
@@ -2763,7 +2505,9 @@ window.DXMobile = (() => {
     road = (a, d) => [(radius(a) + d) * cos(a), DXPlay.altitude(a), (radius(a) + d) * sin(a)];
   __COLLISION_JS__
   __DECKS__
+  __TOKYO__
   __WORLD_JS__
+  __WORLDMAP__
 
   function ribbon(d, e, h, j, color, n = expanded||network?1024:256) {
     let v = [],
@@ -2915,7 +2659,7 @@ window.DXMobile = (() => {
     night: { value: 0 },
   };
   let time = 0,
-    draw = () => renderer.render(scene, camera),
+    draw = () => {},
     invalidate = () => {};
   function controls() {
     for(const [id,initial] of [["sensitivity",100],["damping",50]]){
@@ -2992,16 +2736,7 @@ window.DXMobile = (() => {
       uv.push(pos.getX(j) / 6, pos.getZ(j) / 6);
     track.geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     track.geometry.computeVertexNormals();
-    track.material = new T.MeshStandardMaterial({
-      color: winter?0x8295a9:0x41454b,
-      side: T.DoubleSide,
-      map: asphalt,
-      roughnessMap: asphalt,
-      roughness: 0.94,
-      metalness: 0.045,
-      bumpMap: asphalt,
-      bumpScale: 0.016,
-    });
+    track.material=asphaltDX();track.receiveShadow=true;
     // Periodic noise field shared by the atmosphere and sea.
     const bytes = new Uint8Array(48 ** 3);
     for (let i = 0; i < bytes.length; i++) bytes[i] = rand() * 255;
@@ -3067,7 +2802,7 @@ window.DXMobile = (() => {
       world,
       sun,
       road,
-      radius,ground:surfaceY,
+      radius,ground:surfaceY,reflectRoad,
       wallBox:(x,z,yaw,w,l)=>walls.insert(boxAt(x,z,yaw,w/2,l/2)),
       ribbon,
       U,
@@ -3090,25 +2825,30 @@ window.DXMobile = (() => {
       U.wavePower.value = fx.waves ? 1 : 0;
       U.detail.value = save.q >= 2 ? 2 : 1;
 
+      streamMaha(dt);
+      if(district?.visible)cityView(cam>=3?camera.position.x:state.x,cam>=3?camera.position.z:state.z,low?(DXMobile.touch?(Math.max(116,([210,158,235][save.q]-pressure*20))):360):0);
+      for(const o of world.children)if(o.userData.orchard)o.visible=o.userData.orchard.distanceToSquared(car.position)<(isMobile?6000:40000);
       gfx.render(dt, state);
       state.hit = 0;
     };
   }
 
   function resize() {
-    const phone = window.DXMobile.phone();
-    low = save.q == 1 || (!save.q && phone);
-    const tier = low ? 0 : save.q == 3 ? 3 : save.q == 2 ? 2 : 1;
-    const density=Math.max(1,Math.min(window.devicePixelRatio||1,2,save.q===0?(window.DXMobile.autoCap||2):2));
-    const ratio=dxBoot.lite?1:window.DXMobile.touch?density:Math.min(density,low?1:save.q===0?1.25:2);
+    const phone = isMobile;
+    low = save.q===1||phone;
+    const tier=low||dxBoot.lite?0:save.q===2?2:1;
+    const density=Math.min(window.devicePixelRatio||1,1.5);
+    const ratio=isMobile?Math.min(window.devicePixelRatio||1,[.84,.72,.9][save.q]-pressure*.06):Math.min(density,low?1:save.q===0?1.25:1.5);
     const width=$("view").clientWidth||innerWidth,height=$("view").clientHeight||innerHeight;
     renderer.setPixelRatio(ratio);
     renderer.setSize(width,height,false);
+    camera.far=low&&phone?(([215,150,320][save.q]-pressure*18)):520;
     camera.aspect=width/height;
     camera.updateProjectionMatrix();
     lights.visible = !expanded&&(DXPlay.biome===1 || (!low && DXPlay.biome===0));
-    $("quality").textContent = ["Auto", "Low", "High", "Ultra"][save.q];
-    gfx?.quality(tier);chooseLod();
+    $("quality").textContent = ["HD", "Smooth", "Ultra HD"][save.q];
+    document.body?.classList?.toggle("leanDX",low);
+    gfx?.quality(tier);chooseLod();phoneDetail();
 
   }
   onresize = resize;
@@ -3118,19 +2858,36 @@ window.DXMobile = (() => {
          $("view").clientHeight!==renderer.domElement.height/renderer.getPixelRatio()))resize();
     }).observe($("view"));
   }
-  $("quality").onclick = () => {
-    save.q = (save.q + 1) % 4;
-    resize();
-    persist();
+  const graphicsCard=$("gfxChoice");
+  $("quality").onclick=()=>{
+    $("gfxAdaptRow").hidden=!isMobile;
+    $("gfxAdapt").checked=save.adapt;
+    for(const b of graphicsCard.querySelectorAll("[data-level]")){
+      b.setAttribute("aria-pressed",String(+b.dataset.level===save.q));
+      b.onclick=()=>{save.q=+b.dataset.level;pressure=healthy=slowWindows=0;resize();persist();graphicsCard.close()};
+    }
+    graphicsCard.showModal();
   };
+  graphicsCard.onclick=e=>{if(e.target===graphicsCard)graphicsCard.close()};
+  $("gfxAdapt").onchange=e=>{save.adapt=e.target.checked;pressure=healthy=slowWindows=0;resize();persist()};
   let x, z, v, yaw, heading, turn, points, combo, delay, trail, runTime;
+  __TRAFFIC-MODELS__
+  __DRIVERS__
+  __STRIP__
+  __COCKPIT__
+  __ONLINE__
+  __DRAG__
   __CHALLENGE_JS__
   function reset() {
-    invalidate();
+    clearDrag();invalidate();
+    reels.reset();
     x = M.r0 + M.amp;
     z = v = yaw = heading = turn = combo = delay = trail = 0;
     const inCity=M.cityStart&&DXPlay.data.mode===0;
-    if(inCity){x=78;z=-717;yaw=heading=pi/2}
+    if(inCity&&M.tokyo){x=300;z=145-1500;yaw=heading=-1.403}
+    else if(inCity){x=78;z=-717;yaw=heading=pi/2}
+    if(inCity&&maha&&loopSpawn&&!parkStart){x=-880;z=-2240;yaw=heading=0}
+    if(inCity&&parkStart){x=stripX-4;z=stageZ+2.41;yaw=heading=0}
     clearImpact();
     if(district)district.visible=!!inCity;
     runTime = 0;
@@ -3143,7 +2900,7 @@ window.DXMobile = (() => {
     state.boost=nosEmpty=false;
     window.DXUI.resetCluster();
     if(bodyPivot)bodyPivot.rotation.set(0,0,0);
-    state.throttle=0;state.handbrake=false;state.engine=null;state.elevation=surfaceY(x,z);state.supportX=x;state.supportZ=z;
+    state.throttle=0;state.handbrake=false;state.engine=null;state.onStreet=false;state.elevation=inCity&&M.tokyo&&!parkStart?surfaceY(x,z,22.2,1):surfaceY(x,z);state.supportX=x;state.supportZ=z;
     rollCar(0,false,null);
     gfx?.reset();
     $("radar").classList.remove("big");$("mapCaption").textContent=(M.cityStart&&!inCity?"Alpine Junction":M.name)+(M.km?" · "+M.km+" km":"");
@@ -3154,13 +2911,16 @@ window.DXMobile = (() => {
     if(on&&!playing)beginReveal();
     else if(!on)endReveal();
     if(!on){
+      parkStart=false;loopSpawn=false;clearDrag();disconnectRoom();updateCabin(false);
       selectView(0);
       $("cockpit").hidden=true;
       camera.near=.06;
     }
-    if(!on&&window.DXMobile.autoCap){window.DXMobile.autoCap=0;resize()}
+
     slowSeconds=fastSeconds=0;
-    playing = on;perfFrames=perfTime=0;$("fps").textContent="";
+    playing = on;
+    if(DXMobile.touch&&!save.q)resize();else chooseLod();
+    perfFrames=perfTime=0;$("fps").textContent="";
     if (on) {
       ui.road();
       window.DXAudio.start();
@@ -3174,11 +2934,12 @@ window.DXMobile = (() => {
     garagePad.visible=!on;scene.backgroundBlurriness=on?.025:.15;
     world.visible = on;
     // Retain the HDRI as scene.environment even behind the black studio cove.
-    scene.background=on?scene.environment:new T.Color(0x0b0d12);
-    scene.fog=on?new T.FogExp2(horizon,.0036):new T.Fog(0x0b0d12,15,48);
-    scene.backgroundIntensity=on&&DXPlay.biome===1?.2:.77;
-    document.body.classList.toggle("play", on);
+    scene.background=scene.environment;avenue.visible=!on;
+    scene.fog=new T.FogExp2(0x7c858e,.0065);
+    scene.backgroundIntensity=.89;
+    document.body.classList.toggle("play", on);document.body.classList.toggle("mahaDrive",on&&maha&&!D.mode);zoneIndex=-1;
     reset();
+    $("netDock").hidden=!M.cityStart||!!D.mode;
     points = 0;
     car.position.set(0, 0, 0);
     car.rotation.set(0, 0, 0);
@@ -3195,6 +2956,7 @@ window.DXMobile = (() => {
     $("home").hidden = !playing;
     $("back").textContent = playing ? "Resume" : "Got it";
     $("panel").showModal();
+    if(playing&&typeof gfx!=="undefined")gfx?.still({dof:.23});
   }
   $("dismiss").onclick = $("back").onclick = () => $("panel").close();
   $("panel").onclick=e=>{
@@ -3209,13 +2971,16 @@ window.DXMobile = (() => {
   $("help").onclick = $("pause").onclick = pause;
   const P=window.DXPlay, D=P.data, hubBox=$("hub"),
 
-    modes=["Free Roam","Time Attack","1v1","2v2","3v3","4v4"],
+    modes=["Free Roam","Time Attack","Street Race 1v1","2v2","3v3","4v4"],
     shades=["#38dcff","#ff5844"], tau=pi*2;
   D.laps??=2; D.level??=1; D.records??={}; D.wins??=0;
   $("radar").onclick=()=>{$("radar").classList.toggle("big")};
   $("radar").onkeydown=e=>{if(e.key==="Enter")$("radar").click()};
   let trackLayer;
   function route(c,m,dots=[]){
+    if(maha&&playing&&!D.mode&&x< -825&&loopPoints.length)return mahaRadar(c);
+    if(m.cityStart&&playing&&z< -2345&&abs(x-stripX)<220)return parkRadar(c);
+    if(m.tokyo&&(!playing||D.mode===0))return tokyoRadar(c);
     const cityMap=m.cityStart||m===M&&hasDistrict;
     const g=c.getContext("2d"), k=cityMap?.143:108/(m.r0+m.amp+m.half+(m.forks?65:0));
     g.setTransform(c.width/260,0,0,c.width/260,0,0);g.clearRect(0,0,260,260);
@@ -3255,7 +3020,7 @@ window.DXMobile = (() => {
         g.strokeStyle=span?"#65defb":"#ffbf61";g.lineWidth=span?6:9;g.stroke();
       }
     }
-    if(cityMap){
+    if(cityMap&&!m.tokyo){
       g.beginPath();
       for(const p of cityRoute().getPoints(60))g.lineTo(p.x*k,p.z*k);
       g.strokeStyle="#f8cc88";g.lineWidth=4;g.stroke();
@@ -3283,20 +3048,24 @@ window.DXMobile = (() => {
   }
   function hub(page){
     const maps=page==="maps";
-    let cards=(maps?P.MAPS:modes).map((n,i)=>{
+    const choices=maps?P.MAPS:modes;
+    const order=choices.map((_,i)=>i);
+    if(maps)order.unshift(...order.splice(14,2));
+    let cards=order.map(i=>{
+      const n=choices[i];
       let body=
-        maps?'<canvas width="260" height="260"></canvas>'+n.name+'<small>'+(n.cityStart?"Downtown · Free Roam":n.forks?"3 forks · "+n.tunnels.length+" tunnel(s)":n.km?n.km+" km · "+n.weather:["Snow","Desert","Forest"][i-6]||["Coast","City","Alpine"][i%3])+' · '+n.half*2+' m wide</small>':
+        maps?'<canvas width="260" height="260"></canvas>'+n.name+'<small>'+(n.tokyo?"Expressway · Free Roam":n.cityStart?"Four zones · Drag · Parking":n.forks?"3 forks · "+n.tunnels.length+" tunnel(s)":n.km?n.km+" km · "+n.weather:["Snow","Desert","Forest"][i-6]||["Coast","City","Alpine"][i%3])+' · '+n.half*2+' m wide</small>':
         n+'<small>'+(['Unlimited drifting','16 timed gates'][i]||('You + '+(i-2)+' allies vs '+(i-1)+' rivals'))+'</small>';
       return '<button data-id="'+i+'" class="'+((maps&&i>=9)?'featured ':'')+(i===(maps?P.mapIndex:D.mode)?'sel':'')+'">'+body+'</button>';
     }).join("");
     let setting=(key,items)=>items.map((v,i)=>'<button data-key="'+key+'" data-value="'+i+'" class="'+(D[key]===i?'sel':'')+'">'+v+'</button>').join(" ");
     hubBox.innerHTML='<div class="row"><i>DRIFT X / '+D.coins+' COINS · '+D.wins+' WINS</i><button id="closeHub">Close ×</button></div><h2>'+
       (maps?"SELECT MAP":"RACE MODE")+'</h2><p>'+
-      (      maps?"Hongcity starts downtown in Free Roam. Timed and team races start on the Alpine circuit.":"Offline team races • Blue allies, red rivals. Ghost cars pass through each other. Positions at your finish decide team points. First earns the most, ties go to the leader’s team.")+
+      (      maps?"Hongcity and Tokyo open in Free Roam. Timed and team races start on the Alpine circuit.":"Offline team races • Blue allies, red rivals. Ghost cars pass through each other. Positions at your finish decide team points. First earns the most, ties go to the leader’s team.")+
       '</p><div class="cards">'+cards+'</div>'+(!maps?'<div class="row">AI pace <div>'+setting("level",["Easy","Sport","Pro"])+'</div></div><div class="row">Team laps <div>'+setting("laps",["","1","2","3"]).replace(/^<button[^>]*><\/button>/,"")+'</div></div>':"");
     if(!hubBox.open){hubBox.showModal();hubBox.scrollTop=0}
     $("closeHub").onclick=()=>hubBox.close();
-    hubBox.querySelectorAll("canvas").forEach((c,i)=>route(c,P.MAPS[i]));
+    hubBox.querySelectorAll("canvas").forEach((c,i)=>route(c,P.MAPS[order[i]]));
     hubBox.querySelectorAll("[data-key]").forEach(b=>b.onclick=()=>{D[b.dataset.key]=+b.dataset.value;P.persist();hub(page)});
     hubBox.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>{
       let i=+b.dataset.id;hubBox.close();
@@ -3317,7 +3086,7 @@ window.DXMobile = (() => {
   quick.forEach((b,i)=>b.onclick=()=>{
     D.mode=i+2;P.persist();garageInfo();
 
-    hubBox.innerHTML='<i>OFFLINE • '+M.name+' / '+"BMW M4"+'</i><h2>'+modes[D.mode]+' TEAM RACE</h2><div class="row"><b style="color:#53e0ff">YOU '+(i?' + '+i+' AI':'')+'</b> VS <b style="color:#ff7056">'+(i+1)+' AI</b></div><p>Finish ahead to score more points. The team leading when you finish wins. Lime marks your car on the map.</p><div class="row"><label>AI pace <select id="difficulty"><option>Easy</option><option>Sport</option><option>Pro</option></select></label><label>Laps <select id="rounds"><option>1</option><option>2</option><option>3</option></select></label><label>Traffic <select id="density"><option>Off</option><option>Light</option><option>Heavy</option></select></label></div><br><div class="row"><button id="cancelVS">Garage</button><button class="cta" id="launchVS">Start '+modes[D.mode]+'</button></div>';
+    hubBox.innerHTML='<i>OFFLINE • '+M.name+' / '+activeCar.title+'</i><h2>'+modes[D.mode]+' TEAM RACE</h2><div class="row"><b style="color:#53e0ff">YOU '+(i?' + '+i+' AI':'')+'</b> VS <b style="color:#ff7056">'+(i+1)+' AI</b></div><p>Finish ahead to score more points. The team leading when you finish wins. Lime marks your car on the map.</p><div class="row"><label>AI pace <select id="difficulty"><option>Easy</option><option>Sport</option><option>Pro</option></select></label><label>Laps <select id="rounds"><option>1</option><option>2</option><option>3</option></select></label><label>Traffic <select id="density"><option>Off</option><option>Light</option><option>Heavy</option></select></label></div><br><div class="row"><button id="cancelVS">Garage</button><button class="cta" id="launchVS">Start '+modes[D.mode]+'</button></div>';
     $("difficulty").selectedIndex=D.level;$("rounds").selectedIndex=D.laps-1;$("density").selectedIndex=D.flow;
     $("cancelVS").onclick=()=>hubBox.close();
     $("launchVS").onclick=()=>{
@@ -3381,19 +3150,22 @@ window.DXMobile = (() => {
   }
   function startTraffic(){
     if(rear)$("rear").click();
+    for(const b of traffic)if(b.npc)freeDriver(b.obj);
     cooldown=0;traffic=[];fleetPool.forEach(b=>b.obj.visible=false);
     flakes.hidden=!playing||!(winter||(!gpu&&fx.rain));
-    if(!playing||!D.flow)return;
-    const n=expanded?(D.flow===1?32:60):(D.flow===1?12:24);
+    if(!playing||(!D.flow&&!roomCode))return;
+    if(M.cityStart&&!D.mode)return startCityNPC();
+    const n=isMobile?3:expanded?(D.flow===1?32:60):(D.flow===1?12:24);
     for(let i=0;i<n;i++){
       const laneId=i%4,dir=laneId%2?-1:1,
         kind=[0,1,2,0,1,0,0,2,2,0,1,0][i%12],
         tint=["#f0f2fa","#ffad22","#eb4223","#028a98","#2494de","#f74061","#a2cc42","#ff843e"][i%8];
-      let b=fleetPool[i]??={obj:commuter(kind,tint),kind,tint};
+      let b=fleetPool[i]??={obj:isMobile?cloneDriver("bmw",tint):underCar(commuter(kind,tint)),kind,tint};
+      if(isMobile){b.width=.89;b.length=2.15}else{
       b.obj.geometry.computeBoundingBox();
       const bounds=b.obj.geometry.boundingBox;
       b.width=max(abs(bounds.min.x),abs(bounds.max.x));
-      b.length=max(abs(bounds.min.z),abs(bounds.max.z));
+      b.length=max(abs(bounds.min.z),abs(bounds.max.z));}
       b.approach=0;b.blocked=b.closePass=false;
       b.obj.visible=true;b.dir=dir;b.lane=dir*(laneId<2?W*.32:W*.66);
       b.p=(expanded?[.05,.08,.12,-.08]:[.18,.29,.35,-.29])[laneId]+Math.floor(i/4)*tau/(n/4);
@@ -3406,9 +3178,13 @@ window.DXMobile = (() => {
     cooldown=max(0,cooldown-dt);
     for(let b of traffic){
       b.lastX=b.obj.position.x;b.lastZ=b.obj.position.z;
+      if(b.npc)tickNPC(b,dt);else{
       let a=-b.p;
       b.p+=dt*b.dir*b.speed/Math.hypot(radius(a),bend*sin(M.n*a));
+      if(isMobile)spinDriver(b.obj,b.speed*dt,0,false,false);
       place(b);if(b.dir<0){b.obj.rotation.y+=pi;slope(b.obj,b.obj.rotation.y)}
+      }
+      if(!b.obj.visible)continue;
       const dx=x-b.obj.position.x,dz=z-b.obj.position.z,h=b.obj.rotation.y;
       const side=abs(dx*cos(h)-dz*sin(h)),along=dx*sin(h)+dz*cos(h),length=b.length+2.41;
       if(dt && challenge.pass(b,along,side,length))passes++;
@@ -3451,7 +3227,7 @@ window.DXMobile = (() => {
       }
     }
     box(o,flat(shades[team]),0,1.65,0,.8,.09,.08);
-    world.add(o);return o;
+    world.add(o);return underCar(o);
   }
   function place(b){
     let a=-b.p,r=radius(a)+b.lane;
@@ -3483,7 +3259,12 @@ window.DXMobile = (() => {
           if(b.p>=limit){b.done=g.clock+dt;b.obj.visible=false}
         }
   }
+  let nextRadarDX=0;
   function updateGrid(dt){
+    const stamp=performance.now();
+    const redraw=!document.body.classList.contains('dxClean')&&(!DXMobile.touch||stamp>=nextRadarDX);
+    if(!grid&&!redraw)return;
+    if(redraw)nextRadarDX=stamp+1000/(isMobile&&save.q===1?10:15);
     const dots=traffic.filter(b=>b.obj.visible).map(b=>[b.obj.position.x,b.obj.position.z,"#ffcb74",4]);
     if(grid){
       const g=grid,limit=tau*D.laps;
@@ -3511,7 +3292,7 @@ window.DXMobile = (() => {
         $("toGarage").onclick=()=>{hubBox.close();race(false)};
       }
     }
-    route($("radar"),M,dots);
+    if(redraw)route($("radar"),M,dots);
   }
   hubBox.oncancel=e=>{if(playing){e.preventDefault();$("toGarage").click()}};
   $("tilt").checked = window.DXPlay.data.tilt;
@@ -3521,29 +3302,34 @@ window.DXMobile = (() => {
     window.DXPlay.persist();
   };
   $("go").onclick = () => {
+    if(swapping)return;
     if (window.DXPlay.data.tilt) window.DXPlay.enableTilt();
     document.activeElement.blur();
     window.DXMobile.enter();
     race(true);
   };
   $("unrotate").onclick = () => race(false);
+  $("loopGo").hidden=!maha;
+  $("loopGo").onclick=()=>{if(swapping)return;D.mode=0;P.persist();loopSpawn=true;parkStart=false;$("go").click()};
+  $("stripGo").hidden=!M.cityStart;
   $("cityDrive").hidden=false;
   $("cityDrive").onclick=()=>{
-    const target=M.cityStart&&D.mode===0?12:14;
+    const target=P.mapIndex===14?15:14;
     D.map=target;D.mode=0;P.persist();persist();
     if(target!==P.mapIndex)location.reload();else garageInfo();
   };
   $("leaveRace").onclick=()=>{clearInputs();race(false)};
-  const views=["Medium","Far","Driver"];
+  const views=["Chase","Bumper","Cockpit"];
   function selectView(index){
+    transition=playing?{p:camera.position.clone(),q:camera.quaternion.clone(),fov:camera.fov,t:0}:null;
     cam=index;
-    if(index===2&&!save.wheel){steeringMode(true);persist()}
+    // Camera changes preserve the chosen touch controls.
     cockpit.hidden=cam!==2;
     $("cam").textContent="Cam · "+views[cam];
-    $("cam").setAttribute("aria-label","Camera: "+views[cam]+". Switch to "+views[[2,0,1][cam]]);
+    $("cam").setAttribute("aria-label","Camera: "+views[cam]+". Switch to "+views[(cam+1)%views.length]);
     invalidate();
   }
-  $("cam").onclick = () => {if(!reveal)selectView([2,0,1][cam])};
+  // Cinematic switcher is bound below.
   $("reset").onclick = reset;
   // Track each finger separately. A keyboard key can hold the same action.
   const fingers=new Map(), keyboard=new Map();
@@ -3648,7 +3434,7 @@ window.DXMobile = (() => {
       e.key
     ] || e.key.toLowerCase();
   onkeydown = (e) => {
-    if (!playing || $("hub").open || $("panel").open || window.DXUI.photo.on) return;
+    if (!playing || document.querySelector("#networkDX[open],#finishDX[open]") || $("hub").open || $("panel").open || window.DXUI.photo.on) return;
     let k = key(e);
     e.preventDefault();
     if (e.repeat) return;
@@ -3683,20 +3469,19 @@ window.DXMobile = (() => {
       slide = pedalSlide(dt,steer) || (keys[" "] && v > 6),
       boost = nosHeld && !nosEmpty,
       up = tune.up || { speed: 0, drift: 0 },
-      cap = boost ? 68 : max(57 + up.speed, v - dt * 9);
+      cap = (dxMotor.top+up.speed*2+(boost?24:0))/3.6;
+    const held=dragLock(gas||boost);
+    if(held){gas=boost=slide=steer=0;brake=0;v=0;turn=0}
     const response=(1.6-save.damping*.012)*Math.sqrt(save.sensitivity/100);
     turn=window.DXCar.steer(turn,steer,v,slide,dt*response);
     state.handbrake=!!slide;
     if(save.wheel||cam===2)$("race").style.setProperty("--steering",(-90*turn).toFixed(2)+"deg");
-    v +=
-      dt *
-      (gas * (v < 0 ? 24 : 8 + 0.08 * (tune.power + 8 * up.speed) + 4) +
-        (boost ? 14 : 0) -
-        brake * (v > 0 ? 24 : 7) -
-        v * (0.06 + abs(v) * 0.004) -
-        (slide ? 5 : 0));
-    if (!gas && !brake) v = Math.sign(v) * max(0, abs(v) - dt * 2.6);
-    v = clamp(v, -10, cap);
+    const rolling=gas?0:.44+v*v*.0008;
+    const power=.55+tune.power*.005+.022*up.speed;
+    if(brake)v-=dt*(v>0?dxMotor.brakes:4.5);
+    else if(gas||boost)v+=dt*((v<0?12:thrust(dxMotor,v)*power)+(boost?5:0));
+    if(!brake)v=Math.sign(v)*max(0,abs(v)-dt*(rolling+(slide?4:0)));
+    v=clamp(v,-10,max(cap,v-dt*7));
     let a = Math.atan2(z, x),
       center = laneAt(a,Math.hypot(x,z)),
       err = Math.hypot(x,z)-center,
@@ -3706,7 +3491,9 @@ window.DXMobile = (() => {
       tune.assist && v > 1 && !slide && abs(err)<W*.68 && abs(steer)<.15 && abs(delta)<.75 && !impact.lock && !impact.righting
         ? clamp(delta * 1.4 + err * 0.085, -0.68, 0.68) * (1 - abs(turn) * 0.75)
         : 0;
-    const yawRate=(turn*(slide?1.95:1.38)+assist)*clamp(v/10,-1,1);
+    if(M.tokyo&&!D.mode&&!dragRun&&tune.assist&&v>2&&!slide&&abs(steer)<.03&&
+       abs(turn)<.08&&!impact.lock&&!impact.righting)assist=eastAssist();
+    const yawRate=(turn*dxMotor.turn*(slide?1.95:1.38)+assist)*clamp(v/10,-1,1);
     yaw += dt*yawRate;
     let grip = 1;
     if (tune.sim) {
@@ -3718,7 +3505,7 @@ window.DXMobile = (() => {
       grip = tyre < 70 ? 0.78 + (0.22 * (tyre - 25)) / 45 : 1;
       if (tyre > 100) grip = 1 - (tyre - 100) * 0.008;
     }
-    if(winter)grip*=.79;
+    grip*=dxMotor.grip;if(winter)grip*=.79;
     heading +=
       (yaw - heading) *
       min(
@@ -3734,7 +3521,7 @@ window.DXMobile = (() => {
     car.rotation.set(0,yaw,0,"YXZ");slope(car,yaw);
     car.rotation.z+=impact.roll;
     car.position.y+=.76*(1-cos(impact.roll))+.44*abs(sin(impact.roll));
-    if(district)district.visible=z< -24&&abs(x)<1280;
+    if(district)district.visible=z> -2520&&z< -24&&(M.tokyo||abs(x)<1280);
     state.x = x;
     state.z = z;
     state.v = v;
@@ -3761,16 +3548,21 @@ window.DXMobile = (() => {
     const driver=cam===2&&!backwards;
     cockpit.hidden=!driver;
     // Clip the body in the driver's sightline without hiding the car or its lights.
-    camera.near=driver?2.5:.06;
+    camera.near=.055;
     if(driver){
       const sx=sin(yaw),cz=cos(yaw);
       const eyeX=x-.34*cz,eyeZ=z+.34*sx;
       camera.position.set(eyeX,state.elevation+1.17,eyeZ);
       camera.lookAt(eyeX-12*sx,surfaceY(eyeX-12*sx,eyeZ-12*cz,state.elevation,4)+.64,eyeZ-12*cz);
+    }else if(cam===1&&!backwards){
+      const sx=sin(yaw),cz=cos(yaw);
+      camera.position.set(x-sx*2.54,state.elevation+.61,z-cz*2.54);
+      camera.lookAt(x-sx*17,surfaceY(x-sx*17,z-cz*17,state.elevation,4)+.54,z-cz*17);
     }else{
-      const dist=(cam===1?11:8.25)+pull+max(0,1-camera.aspect)*4;
-      const cx=x+sin(look)*dist,cz=z+cos(look)*dist;
-      camera.position.set(cx,(cam===1?6.3:3.35)+surfaceY(cx,cz,state.elevation,3.5),cz);
+      const dist=7.35+pull+max(0,1-camera.aspect)*4;
+      const side=cam===0?.43:0;
+      const cx=x+sin(look)*dist+side*cos(look),cz=z+cos(look)*dist-side*sin(look);
+      camera.position.set(cx,1.94+surfaceY(cx,cz,state.elevation,3.5),cz);
       camera.lookAt(
         x - sin(look) * 3,
         (innerHeight < 500 && camera.aspect > 1.5 ? .75 : 1.54)+surfaceY(x-sin(look)*3,z-cos(look)*3,state.elevation,1.5),
@@ -3778,14 +3570,17 @@ window.DXMobile = (() => {
       );
     }
     disc.lookAt(camera.position);
-    camera.fov = 60 + window.DXCar.fov(state, fx.speed,dt);
+    camera.fov = (driver?60:cam===1?58:43) + window.DXCar.fov(state, fx.speed,dt)*.5;
     camera.updateProjectionMatrix();
+    reels.live(dt);
+    blendView(dt);updateCabin(driver);camera.updateProjectionMatrix();netFrame(dt);dragTick(dt);
     window.DXAudio.update(dt, state, cam, !!gas, !!fx.rain);
     window.DXUI.tacho(state, tune.sim ? tyre : null,dt);
   }
-  __CINEMA__
+  __REELS__
+__CINEMA__
   let perfTime=0,perfFrames=0,slowSeconds=0,fastSeconds=0;
-  let last = 0,
+  let lastGarageTick=-100,last = 0,
     cacheKey = "",
     shaking = 0,
     orbitResume = 0;
@@ -3794,7 +3589,8 @@ window.DXMobile = (() => {
     const elapsed=last?Math.max(0,(t-last)/1000):0;
     let dt = min(0.1,elapsed);
     last = t;
-    if (document.hidden || $("installHelp").open || $("hub").open || $("panel").open || $("effects").open) {
+    if (document.hidden || graphicsCard.open || $("networkDX").open || $("finishDX").open || $("installHelp").open || $("hub").open || $("panel").open || $("effects").open) {
+      perfTime=perfFrames=0;
       if(fingers.size||keyboard.size)clearInputs();
       window.DXAudio.hush();
       return;
@@ -3806,18 +3602,13 @@ window.DXMobile = (() => {
     }
     if (window.DXUI.photo.on) return window.DXUI.photo.frame();
     if (!playing) {
+      if(DXMobile.touch&&save.q<2&&t-lastGarageTick<32)return;
+      lastGarageTick=t;
       camera.fov = 34;
       camera.updateProjectionMatrix();
 
     }
-    $("view").style.filter =
-      playing && gpu && low
-        ? [
-            "sepia(.16) saturate(1.2)",
-            "none",
-            "hue-rotate(12deg) saturate(1.1)",
-          ][fx.grade]
-        : "none";
+    $("view").style.filter="none";
     shaking = max(0, shaking - dt);
     if(!playing){
       if(t>orbitResume&&!reducedMotion.matches)
@@ -3829,20 +3620,12 @@ window.DXMobile = (() => {
       return;
     }
     if (playing) {
+      if(reels.playback(dt))return;
       if(!perfTime)perfTime=t;
       if(++perfFrames&&t-perfTime>=1000){
         const fps=Math.round(1000*perfFrames/(t-perfTime));
+        tunePhone(fps);
         $("fps").textContent=fps+" FPS";perfFrames=0;perfTime=t;
-        if(DXMobile.touch&&!save.q&&!dxBoot.lite){
-          slowSeconds=fps<51?slowSeconds+1:0;
-          fastSeconds=fps>=59?fastSeconds+1:0;
-          const ratio=renderer.getPixelRatio();
-          if(slowSeconds>=2&&ratio>1){
-            DXMobile.autoCap=max(1,ratio-.25);slowSeconds=0;resize();
-          }else if(fastSeconds>=8&&ratio<min(2,devicePixelRatio)){
-            DXMobile.autoCap=min(2,ratio+.25);fastSeconds=0;resize();
-          }
-        }
       }
       if(grid && grid.clock<0){
         grid.clock+=dt;
@@ -3859,13 +3642,13 @@ window.DXMobile = (() => {
       updateGrid(dt);
     }
     else {
-      let r = max(8.9, 9.7 / camera.aspect);
+      let r = max(7.45, 8.9 / camera.aspect);
       if(scene.fog?.isFog){
         scene.fog.near=r+5;
         scene.fog.far=r+36;
       }
-      camera.position.set(sin(angle) * r, 0.66 + r * 0.25, cos(angle) * r);
-      camera.lookAt(0, 0.66 - r * 0.038, 0);
+      camera.position.set(sin(angle) * r, 0.66 + r * 0.178, cos(angle) * r);
+      camera.lookAt(0, 0.66 - r * 0.022, 0);
     }
     draw(dt);
     dxBoot.ready();
@@ -3874,17 +3657,23 @@ window.DXMobile = (() => {
   controls();
   if (gpu){
     $("view").addEventListener("webglcontextlost",e=>{e.preventDefault();dxBoot.fail()});
-    renderer.debug.onShaderError=()=>dxBoot.fail();
+    renderer.debug.onShaderError=(gl,p,vs,fs)=>{console.error(gl.getProgramInfoLog(p),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs));dxBoot.fail()};
     if(expanded)installCity();
     if(network)installPass();
+    await loadAutumn();
     graphics();
   }
-  await dxBoot.step(4,"Loading BMW M4 and HDR sky…");
-  await Promise.all([environment().catch(e=>{throw Error('Check ./hdri/sky.hdr — '+e.message)}),loadPlayer().catch(e=>{throw Error('Check ./models/bmw_m4.glb — '+e.message)})]);
+  await dxBoot.step(4,"Loading "+activeCar.title+" and HDR sky…");
+  await Promise.all([environment().catch(e=>{throw Error('Check ./hdri/sky.hdr — '+e.message)}),loadPlayer().catch(e=>{throw Error('Check '+activeCar.url+' — '+e.message)})]);
   if(hasDistrict){
-    await dxBoot.step(5,"Loading Hongcity…");
+    await dxBoot.step(5,"Loading "+(M.tokyo?"Tokyo":"Hongcity")+"…");
     await loadDistrict();
   }
+  buildVerges();protectRoads();
+  if(M.cityStart)buildPark();
+  await dxBoot.step(5,"Preparing scenery…");
+  await buildMaha();
+  initCabin();bindRoom();bindDrag();
   await dxBoot.step(5,"Preparing cockpit…");
   const ui = window.DXUI.garage({
     sun,
@@ -3916,6 +3705,25 @@ window.DXMobile = (() => {
   menu();
   resize();
   race(false);
+  if(window.DXPhoto?.pairLaptop){
+    $('pairDX').hidden=false;
+    $('pairDX').onclick=()=>window.DXPhoto.pairLaptop();
+    const poll=()=>{if(!document.hidden&&!playing&&!document.querySelector('dialog[open]'))window.DXPhoto.checkLaptop()};
+    setTimeout(poll,2800);setInterval(poll,16000);document.addEventListener('visibilitychange',poll);
+  }
+  if(!window.DXPhoto&&!window.DXEmbedded&&/^https?:/.test(location.protocol)){
+    setInterval(async()=>{
+      if(playing||document.hidden||document.querySelector('dialog[open]'))return;
+      try{
+        const r=await fetch('./version.json',{cache:'no-store'});
+        if(!r.ok)return;
+        const {id}=await r.json();
+        if(id&&id!=='__DXVERSION__'&&sessionStorage.dxReload!==id){
+          sessionStorage.dxReload=id;location.reload();
+        }
+      }catch{}
+    },16000);
+  }
   requestAnimationFrame(frame);
 })().catch(e=>{console.error(e);dxBoot.fail();document.getElementById("statusDX").textContent=e.message||"Check the model and HDR file paths."});
 </script>
