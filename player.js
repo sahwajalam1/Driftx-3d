@@ -26,6 +26,7 @@ async function selectVehicle(v){
       headLamps.splice(0,headLamps.length,...saved.lamps);lods.push(...saved.levels);
       car.userData.rearContacts=saved.contacts;throw error;
     }
+
     releaseVehicle([saved.bodyPivot,...saved.axles.map(a=>a.steer)],saved.levels);
     window.dxMotor=drivetrains[v.id];DXPlay.data.vehicle=v.id;
     gfx.carBuilt();applyPaint();applyLights(false);menu();DXPlay.persist();persist();
@@ -48,7 +49,8 @@ function releaseVehicle(roots,levels){
     for(const t of Object.values(m))if(t?.isTexture&&!shared.has(t))textures.add(t);
     m.dispose();
   }
-  for(const t of textures){t.dispose();t.image?.close?.()}
+  // Decoded image data belongs to the GLB cache.
+  for(const t of textures)t.dispose();
   for(const l of levels){l.original.dispose();l.simple.dispose()}
 }
 function fleetMaterial(mesh,cache){
@@ -56,7 +58,7 @@ function fleetMaterial(mesh,cache){
   const tail=m.name==='taillights'||/TAILLIGHT_LENS.*mm_lights/i.test(mesh.name);
   const head=m.name==='light'||/HEADLIGHT_LENS.*mm_lights/i.test(mesh.name);
   if(head||tail){
-    const lamp=m.clone();
+    const lamp=m.clone();if(head)glossDX(lamp);
     lamp.emissive.setHex(tail?0xff0802:0xe4efff);
     lamp.emissiveIntensity=0;lamp.onBeforeCompile=lampTag;
     (tail?tailLamps:headLamps).push(lamp);
@@ -65,17 +67,15 @@ function fleetMaterial(mesh,cache){
   if(cache.has(m))return cache.get(m);
   let out=m;
   if(/^(carpaint|jeskoVehicle_Exterior_mm_ext1)$/i.test(m.name)){
-    out=finishDXMaterial();T.MeshStandardMaterial.prototype.copy.call(out,m);
-    if(!isMobile)out.defines={STANDARD:'',PHYSICAL:''};
-    Object.assign(out,{clearcoat:1,clearcoatRoughness:.06,roughness:.24,metalness:.56,
-      envMapIntensity:1.04,clearcoatNormalMap:mapsDX.drops});
-    out.clearcoatNormalScale?.setScalar(.14);
+    out=satinDX(m);
     paint=out;stockColor=out.color.clone();
-  }else if(/mm_wheel|rim/i.test(m.name)){
+  }else if(/paint/i.test(m.name))out=satinDX(m);
+  else if(/mm_wheel|rim/i.test(m.name)){
     m.color.setHex(0xb8860b);m.metalness=.95;m.roughness=.22;
   }else if(/carbon/i.test(m.name)){
     Object.assign(m,{map:mapsDX.weave,normalMap:mapsDX.thread,roughnessMap:mapsDX.fiber});
   }else if(m.name==='brake')m.userData.caliper=true;
+  if(/glass|window|windscreen|headlight|lens/i.test(m.name)&&!out.userData.caliper)glossDX(out);
   cache.set(m,out);return out;
 }
 let bodyPivot,paint,stockColor,tailLamps=[],axles=[],garagePad;
@@ -139,8 +139,7 @@ function contactShadow(){
   }));
   plane.rotation.x=-pi/2;plane.material.opacity=.75;plane.position.y=.02;plane.name='Contact';plane.userData.contact=true;
   plane.renderOrder=1;car.add(plane);
-  garagePad=new T.Mesh(new T.CircleGeometry(120,96),asphaltDX());
-  garagePad.rotation.x=-pi/2;garagePad.position.y=-.003;garagePad.receiveShadow=true;scene.add(garagePad);
+  garagePad=streetRect(scene,0,0,30,48,-.003);
 }
 function finishMaterial(m){
   const name=m.name.toLowerCase(),body=name.includes('painttnr'),glass=name.includes('glasswind')||name==='glass';
@@ -152,10 +151,8 @@ function finishMaterial(m){
   }
   out.envMapIntensity=.65;
   if(body){
-    out.map=null;out.color.setHex(0x0a0c10);
-    Object.assign(out,{clearcoat:1,clearcoatRoughness:.03,metalness:.85,roughness:.23,envMapIntensity:1.08,
-      metalnessMap:null,roughnessMap:null,clearcoatNormalMap:mapsDX.drops});
-    out.clearcoatNormalScale?.setScalar(.19);paint=out;stockColor=out.color.clone();
+    out=satinDX(m);out.map=null;out.color.setHex(0x14161a);
+    paint=out;stockColor=out.color.clone();
   }
   if(carbon){
     out.color.setHex(0xffffff);
@@ -166,7 +163,7 @@ function finishMaterial(m){
     out.color.setHex(0xc9d4dc);out.map=null;out.metalness=0;out.opacity=1;out.transparent=false;
     out.transmission=isMobile?0:.9;
     if(!out.transmission){out.transparent=true;out.opacity=.42;out.color.setHex(0x26343e)}out.thickness=.018;out.roughness=.05;out.ior=1.5;out.specularIntensity=1;
-    out.clearcoat=1;out.clearcoatRoughness=.04;out.envMapIntensity=1.15;
+    out.clearcoat=1;out.clearcoatRoughness=.04;glossDX(out);
   }
   if(name==='main'||/rim/.test(name)){
     out.color.setHex(0xb8860b);out.metalness=.95;out.roughness=.2;out.map=null;out.envMapIntensity=1.3;
@@ -174,6 +171,7 @@ function finishMaterial(m){
   if(name==='material.002'||/caliper/.test(name)){
     out.color.setHex(0xd9261c);out.metalness=.6;out.roughness=.3;out.map=null;out.userData.caliper=true;
   }
+  if(name==='emit'||/headlight|windscreen|windshield|lens/.test(name))glossDX(out);
   if(name==='emit'){out.emissiveIntensity=0;out.onBeforeCompile=lampTag;headLamps.push(out)}
   if(name==='red_glass'||name==='wmit_red'){
     out.transparent=false;out.opacity=1;out.emissive.setHex(0xff0000);out.emissiveIntensity=3.5;
@@ -212,9 +210,11 @@ function installExhaust(){
       #include <colorspace_fragment>
     }`
   });
-  for(const side of [-1,1])for(const offset of [.43,.585]){
+  const id=typeof activeCar==='undefined'?'bmw':activeCar.id;
+  const tips=id==='jesko'?[[0,.405,2.38]]:id==='supra'?[[-.69,.30,2.34],[.69,.30,2.34]]:[[-.585,.27,2.39],[-.43,.27,2.39],[.43,.27,2.39],[.585,.27,2.39]];
+  for(const [x,y,z] of tips){
     const jet=new T.Mesh(plume,fire);
-    jet.position.set(side*offset,.27-bodyPivot.position.y,2.39);
+    jet.position.set(x,y-bodyPivot.position.y,z);jet.castShadow=jet.receiveShadow=false;
     jet.userData.flame=true;jet.visible=false;jet.renderOrder=4;
     bodyPivot.add(jet);
   }
@@ -241,9 +241,16 @@ async function loadPlayer(){
   installBeams();contactShadow();gfx?.carBuilt();applyPaint();
 }
 async function readVehicle(vehicle){
-  const asset=await decodeDX(vehicle.url,swapping?undefined:dxBoot.track('car'));
+  const asset=await loadModelDX(vehicle.url,swapping?undefined:dxBoot.track('car'));
   await MeshoptSimplifier.ready;
-  return asset;
+  const scene=asset.scene.clone(true),materials=new Map();
+  scene.traverse(o=>{
+    if(!o.isMesh)return;
+    o.geometry=o.geometry.clone();
+    if(!materials.has(o.material))materials.set(o.material,o.material.clone());
+    o.material=materials.get(o.material);
+  });
+  return {scene,parser:asset.parser};
 }
 function installVehicle({scene:model,parser}){
   const frame=new T.Group();frame.name=activeCar.title;frame.add(model);
@@ -289,6 +296,7 @@ function installVehicle({scene:model,parser}){
   frame.position.y-=bodyPivot.position.y;
   bodyPivot.add(frame);
   car.add(bodyPivot);
+  splitWindows(frame);
   installExhaust();
   if(!paint)throw Error('Missing vehicle paint');
   if(window.DXMobile.touch||!parser?.json?.asset?.extras?.mobileOptimized){
@@ -344,21 +352,40 @@ function buildWheels(wheelMeshes){
     a.radius=T.MathUtils.clamp((box.max.y-box.min.y)/2,.28,.45);
     for(const part of a.spin.children)part.geometry.translate(-a.steer.position.x,-a.steer.position.y,-a.steer.position.z);
     for(const part of [...a.spin.children])if(part.material.userData.caliper)a.steer.add(part);
+    a.rotors=[];
+    for(const part of a.spin.children){
+      const mat=part.material;
+      if(mat.emissive&&/^(?:(?:brake[ ._-]?)?(?:disk|disc|rotor))(?:[._ -]|$)/i.test(mat.name)){
+        part.material=mat.clone();
+        a.rotors.push({material:part.material,base:mat.emissive.clone(),heat:0});
+      }
+    }
     if(i%2)car.userData.rearContacts[i>>1]=a.steer.position;
   });
 }
-function suspension(dt,lateral,gas,boost,brake,speed){
-  const lean=-.068*Math.tanh(lateral/30);
-  const pitch=brake&&speed>.3?-.044:(boost?.036:gas?.021:0);
+function suspension(dt,lateral,gas,boost,brake,speed,s){
+  const lean=-.068*Math.tanh(lateral/(s?.drift?19:30));
+  const pitch=s?.burnout?.049:brake&&speed>.3?-.044:(boost?.036:gas?.021:0);
   bodyPivot.rotation.x+=(pitch-bodyPivot.rotation.x)*(1-Math.exp(-dt*8.5));
   bodyPivot.rotation.z+=(lean-bodyPivot.rotation.z)*(1-Math.exp(-dt*7.4));
 }
-function rollCar(steering,braking,distance,dt=0){
+function rollCar(steering,braking,distance,dt=0,s){
+  const sliding=s?.drift&&!s.burnout;
+  const counter=sliding?Math.tanh(((s.yaw??0)-(s.heading??0))*2.6):0;
+  const angle=Math.max(-1,Math.min(1,sliding?.6*steering-1.06*counter:steering))*Math.PI*38/180;
+  const rear=s?.burnout?dt*24:s?.hardStop?0:sliding?distance+dt*(6+Math.min(14,(s.slip||0)*16)):distance;
   axles.forEach((a,i)=>{
     if(!a.radius)return;
-    const target=i%2===0?steering*.32:0;
+    for(const rotor of a.rotors){
+      const hot=s&&(s.drift||(braking&&Math.abs(s.v)>12));
+      rotor.heat=distance===null?0:rotor.heat+((hot?1:0)-rotor.heat)*(1-Math.exp(-dt*(hot?1.2:.55)));
+      const k=.38*rotor.heat;
+      rotor.material.emissive.copy(rotor.base);
+      rotor.material.emissive.r+=k;rotor.material.emissive.g+=k*.12;
+    }
+    const target=i%2===0?angle:0;
     a.steer.rotation.y=distance===null?0:a.steer.rotation.y+(target-a.steer.rotation.y)*(1-Math.exp(-dt*24));
-    a.spin.rotation.x=distance===null?0:(a.spin.rotation.x-distance/a.radius)%(2*Math.PI);
+    a.spin.rotation.x=distance===null?0:(a.spin.rotation.x-(i%2?rear:distance)/a.radius)%(2*Math.PI);
   });
   tickLights(dt,braking);
 }
@@ -389,11 +416,62 @@ function menu(){
       b.dataset.car=v.id;b.setAttribute("aria-pressed",String(v===activeCar));
     }
   }else if(tab===1){
-    for(const [key,label] of [['stock','Factory paint'],['#15171c','Black'],['#b70819','Red'],['#19479a','Blue'],['#d6dae2','Silver'],['#f0c637','Yellow']]){
+    for(const [key,label] of [['stock','Factory paint'],['#ffffff','Pearl White'],['#15171c','Black'],['#b70819','Red'],['#19479a','Blue'],['#d6dae2','Silver'],['#f0c637','Yellow']]){
       const b=button("options","",()=>{tune.color=key;applyPaint();menu()},tune.color===key,"sw");
       b.style.background=key==='stock'?'#'+stockColor.getHexString():key;b.ariaLabel=label;b.title=label;
     }
   }else{
 __TUNE__
   }
+}
+
+function satinDX(m){
+  const out=new T.MeshStandardMaterial().copy(m);
+  return Object.assign(out,{transparent:false,opacity:1,depthWrite:true,side:T.FrontSide,
+    alphaTest:0,alphaMap:null,alphaHash:false,blending:T.NormalBlending,
+    metalnessMap:null,roughnessMap:null,roughness:.72,metalness:.18,envMapIntensity:.85,clearcoat:0,transmission:0});
+}
+function glossDX(m){
+  return Object.assign(m,{roughness:.08,metalness:.1,envMapIntensity:1.5,roughnessMap:null,metalnessMap:null});
+}
+// Work in normalized vehicle coordinates. Never animate a shared windshield material.
+function splitWindows(frame){
+  const panes=bodyPivot.userData.panes=[];
+  car.updateMatrixWorld(true);
+  const inv=car.matrixWorld.clone().invert(),A=new T.Vector3(),B=A.clone(),C=A.clone(),P=A.clone(),N=A.clone();
+  const panesToAdd=[];
+  frame.traverse(o=>{
+    if(!o.isMesh||!/window|glass|windscreen/i.test(o.material.name+' '+o.name)||
+      /red_glass|tail.?light|head.?light|lens|mirror|rear.?window/i.test(o.material.name+' '+o.name))return;
+    const m=inv.clone().multiply(o.matrixWorld),g=o.geometry,idx=g.index,attr=g.attributes.position;
+    const bb=new T.Box3();
+    for(let j=0;j<attr.count;j++)bb.expandByPoint(P.fromBufferAttribute(attr,j).applyMatrix4(m));
+    if(bb.max.y<.82||bb.min.z>.64||bb.max.z<-.86)return;
+    const single=(bb.min.x>.44||bb.max.x<-.44)&&bb.min.z>-.96&&bb.max.z<.83;
+    if(activeCar.id==='jesko'&&!single&&bb.min.z<-.95&&bb.max.z<-.2)return;
+    const glass=new T.MeshStandardMaterial({name:'Cabin glass',color:0x556875,transparent:true,
+      opacity:.23,roughness:.08,metalness:.1,envMapIntensity:1.5,side:T.DoubleSide,depthWrite:false});
+    o.material=glass;o.castShadow=false;o.renderOrder=2;
+    const side=[],rest=[];
+    for(let j=0;j<(idx?idx.count:attr.count);j+=3){
+      const a=idx?idx.getX(j):j,b=idx?idx.getX(j+1):j+1,c=idx?idx.getX(j+2):j+2;
+      A.fromBufferAttribute(attr,a).applyMatrix4(m);B.fromBufferAttribute(attr,b).applyMatrix4(m);C.fromBufferAttribute(attr,c).applyMatrix4(m);
+      P.copy(A).add(B).add(C).multiplyScalar(1/3);
+      N.crossVectors(B.sub(A),C.sub(A)).normalize();
+      const door=single||(activeCar.id!=='jesko'&&abs(P.x)>.52&&abs(P.x)<.93&&P.y>.83&&P.z>-.79&&P.z<(activeCar.id==='supra'?.74:.56)
+        &&abs(N.x)>.59&&abs(N.x)>abs(N.z)*1.42);
+      (door?side:rest).push(a,b,c);
+    }
+    if(!side.length)return;
+    const bounds=new T.Box3();
+    for(const i of side)bounds.expandByPoint(P.fromBufferAttribute(attr,i).applyMatrix4(m));
+    const part=g.clone();part.setIndex(side);part.applyMatrix4(m);part.computeBoundingSphere();
+    const pane=new T.Mesh(part,glass.clone());pane.renderOrder=3;pane.name='Moving door glass';
+    pane.position.y=-bodyPivot.position.y;
+    panes.push({pane,base:pane.position.y,drop:bounds.max.y-bounds.min.y+.02,merged:!single});
+    panesToAdd.push(pane);
+    if(rest.length){o.geometry=g.clone();o.geometry.setIndex(rest)}
+    else o.visible=false;
+  });
+  for(const o of panesToAdd)bodyPivot.add(o);
 }

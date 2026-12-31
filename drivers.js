@@ -7,7 +7,7 @@ function cloneDriver(model,color){
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(xyz.map(n=>n*.001),3));
       g.setIndex(index);g.computeVertexNormals();
-      const m=new T.MeshStandardMaterial({color:[0xffffff,0x25323e,0x18191b][i],metalness:i?.4:.73,roughness:i?.32:.19,side:T.DoubleSide});
+      const m=new T.MeshStandardMaterial({color:[0xffffff,0x25323e,0x18191b][i],metalness:i===1?.1:i?.4:.18,roughness:i===1?.08:i?.32:.72,envMapIntensity:i===1?1.5:i?.8:.85,side:i?T.DoubleSide:T.FrontSide});
       root.add(new T.Mesh(g,m));
     });
     const tire=new T.CylinderGeometry(.356,.356,.29,14).rotateZ(pi/2);

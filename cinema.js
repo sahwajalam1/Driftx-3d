@@ -41,7 +41,7 @@ function swoop(elapsed){
   const cy=mix(.66+intro.radius*.178+state.elevation,[1.94,5.3,2.05][cam]+surfaceY(cx,cz,state.elevation,3));
   camera.position.set(cx,cy-.38*sin(pi*e),cz);
   const aimX=x-sin(state.yaw)*3,aimZ=z-cos(state.yaw)*3;
-  const aimY=(innerHeight<500&&camera.aspect>1.5?.75:1.54)+surfaceY(aimX,aimZ,state.elevation,4);
+  const aimY=(typeof M!=="undefined"&&M.cityStart?.49:innerHeight<500&&camera.aspect>1.5?.75:1.54)+surfaceY(aimX,aimZ,state.elevation,4);
   camera.lookAt(mix(x,aimX),mix(.66-intro.radius*.022+state.elevation,aimY),mix(z,aimZ));
   camera.fov=mix(34,cam===2?60:43);
   camera.updateProjectionMatrix();

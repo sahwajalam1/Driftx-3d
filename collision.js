@@ -102,7 +102,7 @@ function resolveContact(b,bx=0,bz=0,moving=false){
   return true;
 }
 // Substep both moving bodies together, including at the 100 ms frame cap.
-function moveBody(dt){
+function moveBody(dt,pivotX=0,pivotZ=0){
   if(!dt)return;
   const moving=grid?traffic.concat(grid.bots):traffic;
   if(!impact.righting&&impact.roll===0&&Math.cos(car.rotation.z)*Math.cos(car.rotation.x)<0){
@@ -111,8 +111,8 @@ function moveBody(dt){
   const steps=Math.max(1,Math.ceil(dt*120)),h=dt/steps;
   for(let i=1;i<=steps;i++){
     impactStep(h);
-    x+=(impact.vx-Math.sin(heading)*v)*h;
-    z+=(impact.vz-Math.cos(heading)*v)*h;
+    x+=pivotX/steps+(impact.vx-Math.sin(heading)*v)*h;
+    z+=pivotZ/steps+(impact.vz-Math.cos(heading)*v)*h;
     followDeck();cityWalls();
     const near=walls.near(x,z);
     if(near)for(const b of near)resolveContact(b);

@@ -1,19 +1,34 @@
-# DRIFTX 1.8.2 • Maha
+# DRIFTX 1.9.1 Autumn • Tokyo and Hongcity
 
-Extract the entire DRIFTX folder to a new location. Keep your old working folder until you have tried this one. Models and the compiled index.html are included. No manual code merge is required.
+Extract the complete folder before starting. All game models, textures, HDR lighting, local decoders and the compiled index.html are included.
+ 
+The first launch selects the white Jesko and Autumn lighting. Drag across the car to orbit. Tokyo and Hongcity driving use a separate low-resolution reflection of the selected vehicle, nearby autumn trees and sky. The full showroom mirror stays in the garage. Distant city buildings and other vehicles are omitted from the driving reflection. On mobile, choose Smooth and keep adaptive quality enabled. The reflection refreshes less often than the main camera. Snow zones retain their winter treatment. Use Cars, Paint and Light to change the look. No previous patch is required.
+
+## Village drive
+
+Choose Tokyo or Maha · Hongcity, then press Village in the garage. This starts Free Roam on the approach, facing the hill. To drive there yourself, head to the drag strip, enter the drift park and take the exit in the middle of the east fence. The 320 m street ends at a turning area. Use Drone → Scenery → Village to view the hillside. The scanned buildings are scenery.
+
+The supplied street, grass chunks, rock terrain and village GLBs have been optimized for this build. Keep these fitted files in models/. The street uses the scanned icy surface with the original handling. village.js controls placement and streaming. Run python build.py after editing sources.
 
 ## First drive
 
 - Windows with Python 3.10+ installed — double-click START.bat. Keep its console open. Use MOBILE.bat for a phone browser on the same trusted Wi-Fi and open the printed PHONE address. Opening index.html directly from File Explorer can block local GLBs.
-- Android 8+ with a recent WebView and WebGL2 — install Android-Install/DRIFTX-1.8.2.apk once. This is a signed test build. If Android rejects an upgrade, check the installed package and signing identity before doing anything that might erase saves.
+- For an existing Android app that supports Laptop Sync, see the instructions below. This source release does not include an APK.
 - Choose Maha · Hongcity → MAHA LOOP to start on the highway. Follow the minimap through Cherry Pass, Frozen Lake and Fuji Forest. Return by the gap next to the marked parking bays. DRIVE CITY starts downtown. Use Tokyo to switch cities. The four continuous zones belong to Maha. Other maps get the five scenery models as landmarks.
 - Select ¼ mile for the drag strip and Start Drag Race for AI. To race a friend use the same city, server and room and stage in opposite lanes. Street Race uses a circuit, switching city entries to Alpine Junction.
 - Use WASD or arrows, Space for drift, Shift for boost. On touch use the steering selector, gas, brake while turning and boost. H hides the HUD. Replay and camera controls are in the driving UI.
 - Tap the current quality in the garage to choose Smooth (mobile default, 0.72), HD (0.84), or Ultra HD (0.90). On desktop the caps are 1, 1.25 and 1.5 respectively. These are preset names, not fixed video resolutions. Mobile adaptive performance lowers resolution after two slow seconds and restores it after nine stable seconds. It can be disabled in the quality panel. FPS depends on device, thermal state and GLB complexity.
 
+## Cockpit and camera shortcuts
+
+- C cycles the camera. V lowers or raises the side glass. The cockpit uses per-car eye coordinates. The character is removed.
+- J toggles Drone. Use Scenery to fly to the imported landmarks. Each number counts placed model copies. An ellipsis means loading. Missing means the GLB could not load. Scenery moves the camera only.
+- Choose My car or a friend for orbit. Target lock fixes the drone position and pans to follow that target. Hold fixes the entire frame. H hides the HUD. The lens spans 35–65 degrees.
+- To apply source edits, run python build.py. PUSH.bat publishes to GitHub only when you run it.
+
 ## Drone, friends and AI
 
-- In Free Roam tap Drone or press V. Choose Free fly, My car, a friend in your room, or visible AI traffic from the target menu. Tracking orbits the subject. Unlock returns to free flight. Lock holds a fixed angle and hands driving controls back to the player. Tap the Drone camera name to return to Chase.
+- In Free Roam tap Drone or press J. Choose Free fly, My car, a friend in your room, or visible AI traffic from the target menu. Tracking orbits the subject. Free fly returns to manual flight. Hold holds a fixed angle and hands driving controls back to the player. Tap the Drone camera name to return to Chase.
 - On mobile drag on the left to fly, on the right to look, or at the extreme right edge for altitude. On desktop use WASD, mouse drag, Q/E for height and Shift for speed. H or the eye hides the overlays. Tap the faint eye at bottom right to restore them. Use the phone or desktop screen recorder to save video. Replay is the last 15 seconds of your own driving, not a recording of other drivers.
 - For same-network multiplayer run ONLINE.bat with Node.js and npm on the PC. Use the displayed Wi-Fi IPv4 URL with port 3000 in each phone browser. Choose the same city and enter Free Roam. Tap Online, create a room, then have friends enter its four digits and tap Join Room. A blank server field uses the game host on this setup. Use a trusted private network. Do not expose the laptop ports on the public internet.
 - For different networks or the APK enter your hosted HTTPS Socket.IO service in Online. See Hosting below. AI continues offline. Mobile uses three traffic cars, desktop uses eight. Mixed rooms share the first three and any additional desktop slots can run locally. At ¼ mile choose Start Drag Race for a separate AI rival.

@@ -9,10 +9,10 @@ eval(scripts.find(s=>s.includes('const composer=new EffectComposer')));
 const car=new T.Group(),scene=new T.Scene(),camera=new T.PerspectiveCamera(),tailLamps=[];
 let paint,stockColor;const bodyPivot=new T.Group();car.add(bodyPivot);
 const player=fs.readFileSync('player.js','utf8');
-eval(player.slice(player.indexOf('function finishMaterial'),player.indexOf('async function loadPlayer'))+';global.beams=headBeams;global.bulbs=headLamps;');
+eval(player.slice(player.indexOf('function satinDX'))+player.slice(player.indexOf('function finishMaterial'),player.indexOf('async function loadPlayer'))+';global.beams=headBeams;global.bulbs=headLamps;');
 for(const name of ['painttnr','glass','emit','red_glass','wmit_red','rubber']){
  const m=finishMaterial(new T.MeshStandardMaterial({name}));
- if(name==='painttnr'){assert.equal(m.envMapIntensity,1.08);assert.equal(m.clearcoatRoughness,.03);assert.equal(m.metalness,.85)}
+ if(name==='painttnr'){assert.equal(m.envMapIntensity,.85);assert.equal(m.roughness,.72);assert.equal(m.metalness,.18);assert(!m.transparent&&m.depthWrite&&m.side===T.FrontSide&&m.opacity===1&&!m.isMeshPhysicalMaterial)}
  if(name==='glass')assert.equal(m.transmission,.9);car.add(new T.Mesh(new T.BoxGeometry(),m));
 }
 scene.add(car);
@@ -55,7 +55,7 @@ assert(bodyPivot.rotation.z<-.04&&bodyPivot.rotation.z>-.07);assert(bodyPivot.ro
 for(let f=0;f<60;f++)suspension(1/60,0,false,false,true,25);
 assert(bodyPivot.rotation.x<-.04);
 rollCar(1,true,.36,.016);assert(tailLamps.every(m=>m.emissiveIntensity===5));
-axles.forEach((a,i)=>{assert(Math.abs(a.spin.rotation.x+1)<1e-5);assert.equal(a.steer.rotation.y,i%2?0:.32*(1-Math.exp(-24*.016)))});
+axles.forEach((a,i)=>{assert(Math.abs(a.spin.rotation.x+1)<1e-5);assert.equal(a.steer.rotation.y,i%2?0:Math.PI*38/180*(1-Math.exp(-24*.016)))});
 rollCar(0,false,-.36);assert(axles.every(a=>Math.abs(a.spin.rotation.x)<1e-5));
 assert(tailLamps.every(m=>m.emissiveIntensity===3.5));
 eval(scripts.find(s=>s.includes('window.DXCar=')).slice(scripts.find(s=>s.includes('window.DXCar=')).indexOf('window.DXCar=')));
@@ -74,7 +74,7 @@ smokeFX.quality({smoke:320});smokeFX.carBuilt();smokeFX.reset();
 for(let i=0;i<12;i++)smokeFX.update(1/60,{drift:true,v:30,x:0,z:-i*.5,yaw:0,heading:0,elevation:0});
 const [smoke,skids]=world.children;
 assert(skids.geometry.drawRange.count>0);
-const pos=smoke.geometry.attributes.position.array;
+const pos=smoke.geometry.attributes.puffCenter.array;
 assert(pos[0]<0&&pos[3]>0);
 smokeFX.reset();assert.equal(skids.geometry.drawRange.count,0);
 console.log('PASS wheels, reverse, steering, spotlights, brake, FOV 30/60/120, lag, paired smoke, skids, reset');

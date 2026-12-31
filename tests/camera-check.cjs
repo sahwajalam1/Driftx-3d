@@ -1,3 +1,4 @@
+'use strict';
 const fs=require('fs'),assert=require('node:assert/strict');
 global.window=global;require('../vendor.min.js');
 const T=THREE;
@@ -25,17 +26,20 @@ for(const fps of [30,60,120]){
 }
 console.log('PASS all 3 chase distances and FOV endpoints at 30/60/120 fps');
 const source=fs.readFileSync('game.template.html','utf8');
-const cockpit={},yaw=0,dt=.016,brake=true;
+const DRIVER_OFFSETS=eval(fs.readFileSync('cockpit.js','utf8')+';DRIVER_OFFSETS');
+const time=0,activeCar={id:'bmw'},bodyPivot=new T.Group(),abs=Math.abs;
+const v=20,yaw=0,dt=.016,brake=true;
+bodyPivot.position.y=.38;const eyeView=eval(fs.readFileSync("cockpit.js","utf8")+";eyeView");
 window.DXCar={follow:()=>0,inertia:()=>0};
 const pose=eval('(rear,v)=>{'+source.slice(source.indexOf('    const backwards=rear'),source.indexOf('    disc.lookAt(camera.position);',source.indexOf('    const backwards=rear')))+'}');
 for (cam=0;cam<3;cam++){
  pose(false,20);
- assert.equal(cockpit.hidden,cam!==2);
- assert.equal(camera.position.z,[7.35,-2.54,0][cam]);
- assert.equal(camera.position.y,[1.94,.61,1.17][cam]);
- assert.equal(camera.near,.055);
- pose(true,20);assert(cockpit.hidden&&camera.position.z<0&&camera.near===.055);
- pose(false,-2);assert(cockpit.hidden&&camera.position.z<0);
+ assert.equal(camera.position.x,cam===2?-.355:cam===0?47.43:47);
+ assert.equal(camera.position.z,[7.35,-2.54,.36-.14][cam]);
+ assert.equal(camera.position.y,[1.94,.61,1.186][cam]);
+ assert.equal(camera.near,cam===2?.035:.055);
+ pose(true,20);assert(camera.position.z<0&&camera.near===.055);
+ pose(false,-2);assert(camera.position.z<0);
 }
 const panel=$('panel'),playing=true,clearInputs=()=>{},race=()=>{};
 panel.showModal=()=>panel.open=true;panel.close=()=>panel.open=false;

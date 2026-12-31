@@ -34,6 +34,7 @@ async function loadTokyo(){
     if(m.map)m.map.anisotropy=isMobile?1:min(4,renderer.capabilities.getMaxAnisotropy());
     // Cutout signs and foliage contain large invisible areas inside their triangles.
     if(!m.transparent && !m.alphaTest && !/cutout/i.test(m.name)) indexStreet(mesh,true,road);
+    if(tokyoLeafIds.has(id))cityCanopy(m);
     if(road){
       if(!surfaces.has(m))surfaces.set(m,asphaltDX(m.map));
       mesh.material=surfaces.get(m);mesh.receiveShadow=true;

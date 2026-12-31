@@ -14,14 +14,18 @@ for(const model of ['autumn_tree','fence','bmw_m4','Hongcity']){
  assert.equal(data.readUInt32LE(8),data.length);
  assert.equal(data.toString('ascii',0,4),'glTF');
 }
-const wetUniforms={};
-eval(fs.readFileSync('autumn.js','utf8')+`
+const wetUniforms={dxWater:{value:0}};
+for(const isMobile of [true,false]){
+ eval(fs.readFileSync('autumn.js','utf8')+`
   for(const key of ["road","normal","rough"]) mapsDX[key]=new T.Texture();
-  const m=asphaltDX(),shader={uniforms:{},...T.ShaderLib.standard};
+  const m=asphaltDX();
+  assert.equal(m.roughness,.72);assert.equal(m.metalness,.1);assert.equal(m.envMapIntensity,.8);
+  assert.equal(m.normalMap,isMobile?null:mapsDX.normal);
+  const shader={uniforms:{},...T.ShaderLib.standard};
   m.onBeforeCompile(shader);
-  assert.equal(m.roughness,.45);assert.equal(m.metalness,.15);assert.equal(m.envMapIntensity,1.05);
-  assert(shader.fragmentShader.includes('texture2D(dxMirror'));
-  assert(shader.fragmentShader.includes('gl_FragColor.a=.42'));
-  assert(shader.vertexShader.includes('dxPos.xz'));
-`);
-console.log('PASS local textures, models and reflective asphalt shader');
+  assert(shader.fragmentShader.includes('roughnessFactor=mix(.72,.22,dxPatch)'));
+  assert(shader.vertexShader.includes('dxAsphalt='));
+  assert(!m.transparent&&m.isMeshStandardMaterial);
+ `);
+}
+console.log('PASS local textures, models and lightweight asphalt');

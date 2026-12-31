@@ -21,7 +21,7 @@ function indexStreet(mesh,road,onlyFloor=false){
     const ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z;
     const det=ux*vz-uz*vx,side=Math.hypot(uy*vz-uz*vy,ux*vy-uy*vx);
     if(det<-.00001&&side<abs(det)*.62&&(road||lo>-.4&&hi<.48)){
-      binTriangle(pavement,{x:a.x,y:a.y,z:a.z,ux,uy,uz,vx,vy,vz,inv:1/det},a,b,c,0);
+      binTriangle(pavement,{asphalt:onlyFloor,x:a.x,y:a.y,z:a.z,ux,uy,uz,vx,vy,vz,inv:1/det},a,b,c,0);
     }else if(!floorOnly&&hi-lo>.28&&abs(det)<side*.32){
       binTriangle(facades,{lo,hi,pts:pts.map(p=>p.clone())},a,b,c,3);
     }

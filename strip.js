@@ -4,22 +4,12 @@ const treeLights=[];
 let parkStart=false;
 function buildPark(){
   const park=new T.Group();park.name='North Park';world.add(park);
-  const roadMat=asphaltDX(),steel=mat(0x252f39),paintLine=flat(0xe3dfca);
-  const bars=[],lines=[];
-  function paving(u,s,w,l,h=0){
-    const mesh=add(park,new T.PlaneGeometry(w,l).rotateX(-pi/2),roadMat,stripX+u,h,stageZ-s);
-    mesh.receiveShadow=true;
-  }
+  const bars=[];
+  function paving(u,s,w,l,h=0){streetRect(park,stripX+u,stageZ-s,w,l,h)}
   function rail(u,s,w,d){
-    bars.push([stripX+u,.41,stageZ-s,w,.82,d]);
+    const x=stripX+u,z=stageZ-s,dx=w>d?w/2:0,dz=w>d?0:d/2;
+    bars.push([[x-dx,0,z-dz],[x+dx,0,z+dz]]);
     walls.insert(boxAt(stripX+u,stageZ-s,0,w*.49,d*.49));
-  }
-  function batch(items,m){
-    const o=new T.InstancedMesh(new T.BoxGeometry(),m,items.length),tmp=new T.Object3D();
-    items.forEach(([a,b,c,w,h,d],i)=>{
-      tmp.position.set(a,b,c);tmp.scale.set(w,h,d);tmp.updateMatrix();o.setMatrixAt(i,tmp.matrix);
-    });
-    park.add(o);
   }
   const entry=M.tokyo?-285:-2010;
   // Tokyo's north end opens directly onto the highway. Hongcity uses the west bypass.
@@ -30,7 +20,6 @@ function buildPark(){
   }
   for(let i=entry+10;i<720;i+=20){
     const d=Math.min(20,730-i);
-    if(i< -16||i>quarter+6)lines.push([stripX,.013,stageZ-i,.14,.02,6]);
     for(const sign of [-1,1]){
       if(sign===1&&((i>=-175&&i<=-148)||(i>=-73&&i<=-45)))continue;
       if(maha&&sign<0&&Math.abs(i+390)<26)continue;
@@ -39,29 +28,16 @@ function buildPark(){
   }
   // Open skid pad with two separate access breaks.
   paving(90,-110,160,188);
-  rail(170,-110,.4,188);rail(90,-204,160,.4);rail(90,-16,160,.4);
+  rail(170,-162,.4,84);rail(170,-58,.4,84);rail(90,-204,160,.4);rail(90,-16,160,.4);
   rail(0,720,20,.45);
   for(const s of [0,quarter]){
-    for(let j=0;j<24;j++)for(let k=0;k<2;k++)if((j+k)%2===0)
-      lines.push([stripX-9.2+j*.8,.016,stageZ-s+k*.8,.8,.02,.8]);
     for(const u of [-9,9])rail(u,s,.38,.5);
-    for(const u of [-9,9])box(park,steel,stripX+u,3,stageZ-s,.38,6,.48);
-    box(park,steel,stripX,6,stageZ-s,18.5,1.36,.48);
-    const cv=document.createElement('canvas');cv.width=1024;cv.height=80;
-    const g=cv.getContext('2d');g.fillStyle='#151b24';g.fillRect(0,0,1024,80);
-    g.textAlign='center';g.font='bold italic 48px Arial';g.fillStyle='#ffdb99';
-    g.fillText(s?'FINISH    /    402.336 M':'DRIFT X     /     QUARTER MILE',512,58);
-    const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;
-    add(park,new T.PlaneGeometry(17,1.28),new T.MeshBasicMaterial({map:tex}),stripX,6,stageZ-s+.26);
   }
-  lines.push([stripX,.013,stageZ-quarter/2,.17,.02,quarter]);
-  for(const u of [-7.8,-.1,.1,7.8])lines.push([stripX+u,.013,stageZ+8,.13,.02,16]);
-  box(park,steel,stripX,3.85,stageZ-8,1.04,3,.32);
   for(let j=0;j<3;j++){
     const bulb=flat(0x333333);treeLights.push(bulb);
     add(park,new T.SphereGeometry(.39,14,10),bulb,stripX,4.8-j*.95,stageZ-7.78);
   }
-  batch(bars,mat(0x858988));batch(lines,paintLine);
+  fenceRows(park,bars);
   park.traverse(o=>{if(o.isMesh){o.updateMatrix();o.matrixAutoUpdate=false}});
 }
 function staging(){
@@ -78,7 +54,7 @@ function parkRadar(c){
   g.fillStyle='#919da8';g.fillRect(94,8,12,244);g.fillRect(106,138,87,82);
   g.fillStyle='#ffcf80';g.fillRect(94,131,12,3);g.fillRect(94,34,12,3);
   g.font='bold 16px Arial';g.fillText('FINISH',114,38);g.fillText('STAGE',114,132);
-  g.fillStyle='#152331';g.fillText('DRIFT',128,182);
+  g.fillStyle='#152331';g.fillText('DRIFT',128,182);g.fillStyle='#ffdc98';g.font='bold 13px system-ui';g.fillText('Village →',194,184);
   g.fillStyle='#b6ff52';g.beginPath();
   g.arc(100+(x-stripX)*.55,clamp(132+(z-stageZ)*(z>stageZ?.42:.245),6,252),6,0,pi*2);g.fill();
 }
@@ -101,10 +77,5 @@ function protectRoads(){
       if(off*s>0||abs(off)>2*W+1)segment(road(a,off+side),road(b,next+side));
     }
   }
-  const rails=new T.InstancedMesh(new T.BoxGeometry(),mat(0x90999c),blocks.length),o=new T.Object3D();
-  blocks.forEach(([[a,h,b],[u,k,w]],i)=>{
-    o.position.set((a+u)/2,(h+k)/2+.36,(b+w)/2);
-    o.rotation.y=Math.atan2(u-a,w-b);o.scale.set(.19,.72,Math.hypot(u-a,w-b)+.04);o.updateMatrix();rails.setMatrixAt(i,o.matrix);
-  });
-  world.add(rails);
+  fenceRows(world,blocks);
 }

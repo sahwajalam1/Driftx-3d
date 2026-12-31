@@ -18,6 +18,8 @@ const wait=(s,name,filter=()=>true)=>new Promise((ok,fail)=>{
    host.emit('pose',pose);guest.emit('pose',pose);
    await wait(guest,'snapshot',s=>s.host===host.id&&s.players.length===2);
    const ai=[[.1,10,0,0],[.2,12,1,0],[.65,14,0,0]];
+   // Mirror the 20 Hz client so the new pose clears the existing 20 ms server guard.
+   await new Promise(resolve=>setTimeout(resolve,50));
    host.emit('pose',{...pose,ai});
    const state=await wait(guest,'snapshot',s=>!!s.ai);
    assert.deepEqual(state.ai,ai);

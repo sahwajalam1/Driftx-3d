@@ -1,6 +1,6 @@
 // One linear HDR chain, including the showroom and the still-photo camera.
 DXGfx.use(api=>{
-  const {T,renderer,scene,camera,car,fx,reflectRoad}=api.ctx;
+  const {T,renderer,scene,camera,car,fx}=api.ctx;
   if(window.DXMobile.isMobile){
     renderer.shadowMap.enabled=false;
     return {quality(){},render(){renderer.setRenderTarget(null);renderer.render(scene,camera)}};
@@ -92,7 +92,7 @@ DXGfx.use(api=>{
   return {quality:resize,render(dt,state,look){
     resize();
     if(api.tier===0&&window.DXMobile?.touch){
-      reflectRoad(false);renderer.setRenderTarget(null);renderer.render(scene,camera);return;
+      renderer.setRenderTarget(null);renderer.render(scene,camera);return;
     }
     const settings=fx(),still=!!look;
     ao.enabled=hdr&&api.tier>0;
@@ -110,7 +110,7 @@ DXGfx.use(api=>{
     u.warm.value=look?.lut?[0,1,-1,.4][look.lut]||0:1-settings.grade;
     u.smear.value=settings.blur/100;
     u.rush.value=!still&&settings.speed?T.MathUtils.clamp((Math.abs(state.v)-24)/31,0,1):0;
-    reflectRoad(hdr&&(api.tier>0||still));
+
     composer.render(dt);
   }};
 });

@@ -1,139 +1,156 @@
-// Bake local model transforms once and instance the same geometry along each verge.
-function buildVerges(){
-  avenue=new T.Group();scene.add(avenue);
-  let seed=158;
-  const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-  const plane=()=>new T.PlaneGeometry(1,1).rotateX(-pi/2);
-  const standard=opts=>new T.MeshStandardMaterial(opts);
-  function mask(draw,n=256){
-    const cv=document.createElement('canvas');cv.width=cv.height=n;
-    const c=cv.getContext('2d');draw(c);
-    const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.anisotropy=isMobile?1:4;return t;
+// The supplied Cherry scan contains a two-span straight road section in Object_10.
+// Sample its indexed triangles, UVs and camber; never substitute a generated plane.
+let laneAsset,roadFinish;
+function readRoadAsset(root){
+  let src;
+  root.traverse(o=>{if(o.isMesh&&o.geometry.attributes.position.count===7273)src=o});
+  if(!src?.geometry.index)throw Error('Missing original road section in cherry_mountain.glb');
+  const {index,attributes:{position,uv}}=src.geometry;
+  const points=[],indices=[],used=new Map();
+  for(const f of [2646,2647,2658,2659])for(let k=0;k<3;k++){
+    const i=index.getX(3*f+k);
+    if(!used.has(i)){
+      used.set(i,points.length);
+      const u=uv.getX(i),v=uv.getY(i);
+      points.push({u,v,t:u*4,l:(v-.625)*8,p:new T.Vector3().fromBufferAttribute(position,i)});
+    }
+    indices.push(used.get(i));
   }
-  const grassTex=mask(c=>{
-    for(let i=0;i<115;i++){
-      const x=rnd()*256;
-      c.fillStyle=['#626333','#767344','#9f914e','#43512d','#a15a2a'][i%5];
-      c.beginPath();c.moveTo(x,256);c.lineTo(x+8,256);c.lineTo(x+70*rnd()-35,12+180*rnd());c.fill();
-    }
-  });
-  const chain=mask(c=>{
-    c.strokeStyle='#909392';c.lineWidth=2.5;
-    for(let i=-256;i<=512;i+=32){
-      c.beginPath();c.moveTo(i,0);c.lineTo(i+256,256);c.moveTo(i,0);c.lineTo(i-256,256);c.stroke();
-    }
-  });
-  chain.wrapS=chain.wrapT=T.RepeatWrapping;chain.repeat.set(3,1);
-  const lid=mask(c=>{
-    c.translate(128,128);c.fillStyle='#363634';c.fillRect(-128,-128,256,256);
-    for(let i=0;i<3800;i++){c.fillStyle=i%2?'#664b39':'#252527';c.fillRect(rnd()*256-128,rnd()*256-128,2,2)}
-    for(const r of [126,116,108,96,39,32]){
-      c.beginPath();c.arc(0,0,r,0,2*pi);c.lineWidth=5;c.strokeStyle='#17191a';c.stroke();c.lineWidth=1.5;c.strokeStyle='#85827a';c.stroke()
-    }
-    c.rotate(.78);
-    for(let i=-90;i<96;i+=17)for(let j=-90;j<96;j+=17)if(Math.hypot(i,j)<90&&Math.hypot(i,j)>42){
-      c.fillStyle='#141411';c.fillRect(i,j,10,5);c.fillStyle='#898479';c.fillRect(i,j,10,1.5)
-    }
-  });
-  const items=[];
-  function item(key,g,m,cast=false){
-    items.push({key,g,m,cast});
+  if(points.length!==6||points.some(v=>v.t<0||v.t>1||abs(v.l)>1.01))throw Error('Road UV layout changed');
+  const a=points.find(p=>p.t===0&&p.l===1),b=points.find(p=>p.t===1&&p.l===1);
+  const c=points.find(p=>p.t===0&&p.l===-1);
+  const length=a.p.distanceTo(b.p),width=a.p.distanceTo(c.p);
+  for(const q of points){
+    const start=points.find(p=>p.t===0&&p.l===q.l),end=points.find(p=>p.t===1&&p.l===q.l);
+    q.t=start.p.distanceTo(q.p)/start.p.distanceTo(end.p);
+    q.rise=(q.p.z-T.MathUtils.lerp(start.p.z,end.p.z,q.t))/width;
   }
-  for(const key of ['tree','fence']){
-    const root=mapsDX[key];root.updateMatrixWorld(true);
-    root.traverse(o=>{
+  laneAsset={points,indices,aspect:length/width};
+  roadFinish=asphaltDX(src.material.map);
+  // Darken the baked scan with the supplied asphalt. Keep the original lane markings.
+  const wetAsphalt=roadFinish.onBeforeCompile;
+  roadFinish.onBeforeCompile=shader=>{
+    wetAsphalt(shader);
+    shader.uniforms.aggregateDX={value:mapsDX.road};
+    shader.fragmentShader='uniform sampler2D aggregateDX;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec3 stoneDX=texture2D(aggregateDX,vMapUv*vec2(4.,8.)).rgb;
+      float lineDX=smoothstep(.48,.84,diffuseColor.g);
+      diffuseColor.rgb=mix(.20*diffuseColor.rgb+stoneDX*1.35,diffuseColor.rgb,lineDX*.63);
+    `);
+  };
+  console.info('Road source: cherry_mountain.glb',src.name);
+}
+// Batch warped GLB copies in short sections for frustum culling. Shared endpoints seal bends.
+function street(parent,n,point,half,level=0,material=roadFinish){
+  const out=new T.Group();parent.add(out);out.name='Cherry pass · road';
+  const {indices,points}=laneAsset;
+  for(let first=0;first<n;first+=32){
+    const verts=[],uv=[],ids=[];
+    for(let j=first;j<min(first+32,n);j++){
+      const offset=verts.length/3;
+      for(const q of points){
+        const [a,h,b]=point((j+q.t)/n,q.l*half);
+        verts.push(a,h+level+q.rise*half*2,b);
+        uv.push(q.u,q.v);
+      }
+      for(const i of indices)ids.push(offset+i);
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    g.setIndex(ids);g.computeVertexNormals();
+    const m=add(out,g,material);m.receiveShadow=!isMobile;
+  }
+  return out;
+}
+function streetRect(parent,x,z,w,l,h=0){
+  const across=w>l;
+  return street(parent,Math.max(1,Math.ceil(max(w,l)/12)),(t,d)=>across?
+    [x+(t-.5)*w,h,z+d]:[x+d,h,z+(.5-t)*l],min(w,l)/2);
+}
+function buildOriginalCircuit(){
+  const n=Math.ceil(2*pi*M.r0/5);
+  street(world,n,(t,d)=>road(-2*pi*t,d),W);
+  if(network)for(const [a,b] of M.forks)street(world,150,(t,d)=>{
+    const u=-a-t*(b-a);return road(u,d+forkOffset(M,u));
+  },W,.018);
+}
+// The terrain grid and its UVs are the imported Fuji mesh, registered to deck elevations.
+function terrainTile(parent,x,z,w,l,base){
+  const src=mapsDX.terrain.getObjectByProperty('isMesh',true);
+  mapsDX.terrain.updateMatrixWorld(true);
+  const g=src.geometry.clone().applyMatrix4(src.matrixWorld);
+  g.computeBoundingBox();
+  const b=g.boundingBox,d=b.getSize(new T.Vector3()),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const u=x+w*((p.getX(i)-b.min.x)/d.x-.5),v=z+l*((p.getZ(i)-b.min.z)/d.z-.5);
+    const y=base(u,v)+(p.getY(i)-b.min.y)/d.y*.028;
+    p.setXYZ(i,u,y,v);
+  }
+  g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();
+  const m=src.material.clone();m.side=T.DoubleSide;
+  if(m.isMeshStandardMaterial){m.roughness=.94;m.metalness=0;m.envMapIntensity=.44}
+  const tile=add(parent,g,m);tile.castShadow=false;tile.name='Fuji · ground';
+}
+function buildTerrain(){
+  const base=(u,w)=>{
+    if(hasDistrict&&!M.tokyo&&u>90&&u<540&&w< -570&&w> -925){
+      const y=deckRay(u,w,-7,7.2);
+      if(Number.isFinite(y))return min(-.05,y-.47);
+    }
+    return ridge?DXPlay.altitude(Math.atan2(w,u))-.24:-.06;
+  };
+  const r=max(M.r0*1.7,760);
+  terrainTile(world,0,0,r*2,r*2,base);
+  if(hasDistrict)terrainTile(world,0,-1930,3000,2520,(u,w)=>base(u,w)-.035);
+}
+// Instance complete child meshes in local batches. Reuse source maps and geometry.
+function originalRows(parent,model,items,rail=false,chunkSize=0){
+  if(!items.length)return;
+  model.updateMatrixWorld(true);
+  const bounds=new T.Box3().setFromObject(model,true),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
+  const offset=new T.Matrix4().makeTranslation(-center.x,-bounds.min.y,-center.z);
+  const tmp=new T.Object3D();
+  const stride=chunkSize||(isMobile&&!rail?4:12);
+  for(let j=0;j<items.length;j+=stride){
+    const rows=items.slice(j,j+stride);
+    const batch=new T.Group();parent.add(batch);
+    model.traverse(o=>{
       if(!o.isMesh)return;
-      const g=o.geometry.clone().applyMatrix4(o.matrixWorld);
-      const leaf=o.material.name==='Leaves';
-      const m=key==='fence'?standard({color:0x484944,roughness:.45,metalness:.67}):
-        standard({vertexColors:true,roughness:.78,side:T.DoubleSide,transparent:false,alphaTest:leaf?.5:0,
-          map:leaf?mapsDX.leaf:null});
-      if(leaf)m.color.setRGB(.87,1.24,.86);
-      item(key,g,m,true);
+      const mesh=new T.InstancedMesh(o.geometry,o.material,rows.length);
+      mesh.castShadow=mesh.receiveShadow=false;
+      rows.forEach(([x,y,z,angle,extent,slope=0],i)=>{
+        const k=extent/(rail?size.x:size.y);
+        tmp.position.set(x,y,z).sub(batch.position);tmp.rotation.set(0,angle,slope,'YXZ');
+        if(rail)tmp.scale.set(k,1.08/size.y,1.08/size.y);else tmp.scale.setScalar(k);
+        tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix.multiply(offset).multiply(o.matrixWorld));
+      });
+      batch.add(mesh);
     });
   }
-  item('fence',new T.PlaneGeometry(2.94,.94).translate(0,.75,0),standard({map:chain,color:0x393f43,alphaTest:.46,side:T.DoubleSide,metalness:.6}));
-  const curb=new RoundedBoxGeometry(1,.17,.29,1,.025);
-  const color=[];
-  for(let i=0;i<curb.attributes.position.count;i++){
-    const q=curb.attributes.position.getY(i)>.01?.44:.13;color.push(q,q*.98,q*.94)
-  }
-  curb.setAttribute('color',new T.Float32BufferAttribute(color,3));
-  item('curb',curb,standard({vertexColors:true,roughness:.85,normalMap:mapsDX.normal,normalScale:new T.Vector2(.25,.25)}),true);
-  item('base',new T.BoxGeometry(1,.1,1.55),standard({roughness:.91,color:0x404329,normalMap:mapsDX.normal}));
-  const blades=new T.PlaneGeometry(1,1).translate(0,.5,0);
-  item('grass',mergeGeometries([blades,blades.clone().rotateY(pi/2)]),standard({map:grassTex,alphaTest:.5,side:T.DoubleSide,roughness:.7}));
-  item('hedge',new T.DodecahedronGeometry(1,0),standard({color:0x293320,roughness:.78,normalMap:mapsDX.normal}));
-  const cutout={map:mapsDX.leaf,alphaTest:.5,side:T.DoubleSide,transparent:false,roughness:.64};
-  item('leaf',plane(),standard({...cutout,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
-  item('ivy',new T.PlaneGeometry(1,1),standard({...cutout,color:0x628141}));
-  item('lid',new T.CircleGeometry(.36,48).rotateX(-pi/2),standard({map:lid,normalMap:mapsDX.normal,
-    roughness:.38,metalness:.71,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
-  const temp=new T.Object3D();
-  function strip(parent,steps,path){
-    const list={};
-    function push(key,p,yaw,sx,sy,sz,tilt=0){
-      temp.position.copy(p);temp.rotation.set(tilt,yaw,0,'YXZ');temp.scale.set(sx,sy,sz);temp.updateMatrix();
-      (list[key]??=[]).push(temp.matrix.clone());
-    }
-    for(const sign of [-1,1])for(let i=0;i<steps;i++){
-      const at=(t,offset,h=0)=>{const v=path(i+t,sign,offset);v.y+=h;return v};
-      const v0=at(0,0),v1=at(1,0);if(!Number.isFinite(v0.y+v1.y)||abs(v0.y-v1.y)>.55)continue;
-      const d=v1.clone().sub(v0),len=d.length(),yaw=Math.atan2(-d.z,d.x);
-      push('curb',at(.5,0,.064),yaw,len-.009,1,1);
-      push('base',at(.5,.88,.02),yaw,len,1,1);
-      push('fence',at(.5,1.53,.025),yaw,len/2.95,1,1);
-      if(i%4===1){
-        const scale=.74+rnd()*.41;
-        push('tree',at(.4,1.94),rnd()*pi*2,scale,scale,scale);
-      }
-      if(i%9===3)push('lid',at(.4,-1.36,.015),yaw,1,1,1);
-      for(let j=0;j<15;j++)push('grass',at(rnd(),.24+rnd()*1.17,.064),rnd()*pi,.58,.17+rnd()*.32,.53,rnd()*.25);
-      for(let j=0;j<4;j++)push('hedge',at(rnd(),2.35,.34),rnd()*pi,.69,.4+rnd()*.61,.77);
-      for(let j=0;j<17;j++)push('ivy',at(rnd(),1.68,.19+rnd()*.75),yaw+rnd()-.5,.44,.41,1,rnd());
-      for(let j=0;j<48;j++){
-        const r=.135+.23*rnd();
-        push('leaf',at(rnd(),-.19-rnd()**3*(parent===avenue?6.25:8.9),.013+.011*rnd()),rnd()*6.28,r,1,r,.032*rnd());
-      }
-    }
-    for(const {key,g,m,cast} of items){
-      const instances=list[key];if(!instances)continue;
-      const mesh=new T.InstancedMesh(g,m,instances.length);mesh.name='Autumn '+key;
-      if(key==='tree')bindCards(mesh);
-      instances.forEach((matrix,i)=>{
-        mesh.setMatrixAt(i,matrix);
-        if(key==='leaf'||key==='tree'||key==='curb')mesh.setColorAt(i,new T.Color().setRGB(.73+rnd()*.26,.48+rnd()*.48,.4+rnd()*.55));
-      });
-      mesh.castShadow=cast;mesh.receiveShadow=true;parent.add(mesh);
+}
+function fenceRows(parent,segments){
+  const rows=[];
+  for(const [[a,y,b],[u,h,w]] of segments){
+    const length=Math.hypot(u-a,w-b),n=Math.ceil(length/5);
+    for(let i=0;i<n;i++){
+      const t=(i+.5)/n;
+      rows.push([a+t*(u-a),y+t*(h-y),b+t*(w-b),Math.atan2(b-w,u-a),Math.hypot(length,h-y)/n,Math.atan2(h-y,length)]);
     }
   }
-  strip(avenue,24,(i,s,l)=>new T.Vector3(s*(7.4+l),0,(i-12)*2.95));
-  if(M.cityStart){
-    for(let j=0;j<19;j++){
-      const start=-278+j*47.2;
-      if(start< -25&&start> -228)continue;
-      const group=new T.Group();world.add(group);
-      group.userData.orchard=new T.Vector3(stripX,0,stageZ-start-22);
-      strip(group,16,(i,s,l)=>new T.Vector3(stripX+s*(10.25+l),0,stageZ-start-i*2.95));
-    }
+  originalRows(parent,mapsDX.fence,rows,true);
+}
+function buildVerges(){
+  avenue=new T.Group();scene.add(avenue);
+  autumnShowroom();
+  const count=Math.ceil(2*pi*M.r0/(isMobile?24:14)),trees=[];
+  for(let i=0;i<count;i++){
+    const t=i*2*pi/count,s=i%2?1:-1;
+    const p=road(t,s*(W+7)+forkOffset(M,t));
+    if(hasDistrict&&p[2]<-120&&abs(p[0]-225)<80)continue;
+    trees.push([...p,t,6+(i%4)]);
   }
-  if(hasDistrict&&!M.tokyo){
-    for(const start of [-32,15,62,109]){
-      strip(world,16,(i,s,l)=>{
-        const u=start+i*2.95,w=-717+s*(10.2+l);
-        return new T.Vector3(u,surfaceY(u,w,.12,.39),w);
-      });
-    }
-  }
-  // Group the open circuit foliage in short runs for frustum culling.
-  const runs=Math.max(8,Math.round(M.r0*2*pi/47));
-  for(let j=0;j<runs;j+=2){
-    const a=(j+.5)*2*pi/runs;
-    if(abs(sin(a*2+.74))<.3)continue;
-    if(network&&forkOffset(M,a)>0||hasDistrict&&sin(a)<-.55)continue;
-    const group=new T.Group();group.name='Orchard';world.add(group);
-    strip(group,16,(i,s,l)=>new T.Vector3(...road((j+i/16)*2*pi/runs,s*(W+.25+l))));
-    const middle=road(a,0);
-    group.userData.orchard=new T.Vector3(...middle);
-  }
+  if(winter)loadModelDX(landscapeURLs[3]).then(g=>originalRows(world,prepareLandmark(g.scene,3),trees)).catch(console.error);
+  else originalRows(world,mapsDX.tree,trees);
 }

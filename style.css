@@ -238,7 +238,7 @@ body.play #race #steer #handwheel{
  --size:min(36vh,26vw,188px);width:var(--size);height:var(--size);
  border-radius:50%;margin:0;background:var(--glass)
 }
-#steer #handwheel svg,#cockpit svg{width:100%;height:100%;transform:rotate(var(--steering,0deg));stroke:none;display:block}
+#steer #handwheel svg{width:100%;height:100%;transform:rotate(var(--steering,0deg));stroke:none;display:block}
 body.play #race #pedals #nos{
  grid-column:1/-1;justify-self:center;border-radius:50%;width:clamp(54px,15vh,72px);height:clamp(54px,15vh,72px);
  color:#ffe1af;font-size:clamp(9px,2.4vh,11px);letter-spacing:.06em;border-color:#e8c79170;
@@ -250,10 +250,6 @@ body.play #race #pedals #nos:after{
  -webkit-mask:radial-gradient(closest-side,transparent 89%,black 92%);mask:radial-gradient(closest-side,transparent 89%,black 92%)
 }
 body.play #race #pedals #nos.held{box-shadow:inset 0 0 20px #6cc4ff77,0 0 18px #f6cf8650}
-#cockpit{pointer-events:none;position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse 95% 32% at 50% 112%,#080b10 70%,#28313b 74%,transparent 75%)}
-#cockpit svg{position:absolute;left:50%;top:66%;width:min(48vw,74vh);height:min(48vw,74vh);margin-left:max(-24vw,-37vh)}
-#cockpit:not([hidden])+#dial{width:min(25vw,41vh);bottom:3vh}
-#cockpit:not([hidden])+#dial #speedNum{font-size:min(6vw,10vh)}
 @media(max-height:360px){#race #mapCaption{display:none}}
 @media(max-width:630px){#race #tools button{padding:0 5px;font-size:10px}}
 
@@ -262,16 +258,7 @@ body.play #race{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;ove
 #race #tools{z-index:6}
 #race #tools #leaveRace{color:#ffdda8;border-color:#ddc39a61}
 #race #tools #cam{color:#bce4ff}
-#cockpit svg{top:59%;width:min(43vw,57vh);height:min(43vw,57vh);margin-left:max(-21.5vw,-28.5vh)}
-#cockpit:not([hidden])+#dial{bottom:14%;width:min(21vw,30vh)}
-#cockpit:not([hidden])+#dial #speedNum{font-size:min(5vw,7vh)}
-#cockpit:not([hidden])+#dial .units{font-size:7px}
-#cockpit:not([hidden])+#dial #gearNum{font-size:9px;padding:2px}
 @media(max-width:650px){#race #tools #shoot{display:none}#race #tools button{min-height:36px}}
-#cockpit{background:linear-gradient(transparent 84%,#313741 84.5%,#0a0d12 87%)}
-#cockpit:not([hidden])+#dial{bottom:19%;width:min(19vw,26vh);background:radial-gradient(ellipse at 50% 60%,#070a10 45%,transparent 72%)}
-#cockpit:not([hidden])+#dial #speedNum{font-size:min(4vw,5.5vh)}
-#cockpit:not([hidden])+#dial .units{display:none}
 #race #chain{top:max(25vh,84px)}
 #garage footer .driveActions{display:flex;gap:6px;align-items:center;justify-content:flex-end}
 #garage #cityDrive{color:#ffdfad;border-color:#e3b67588;padding:12px;font-size:13px}
@@ -314,7 +301,7 @@ body.leanDX.play #race button,body.leanDX.play #race #handwheel{
 #race #netDock{position:absolute;left:var(--padL);top:calc(max(14vh,48px) + clamp(68px,24vh,142px) + 21px);z-index:5;display:flex;gap:3px}
 #race #onlineLabel,#race #jumpStrip{padding:7px;font-size:10px}
 #tags .peer{position:absolute;left:0;top:0;background:#121a28d9;color:white;font:600 12px system-ui;padding:5px 9px;border-radius:8px;pointer-events:none}
-.inCabin #race #dial,#race #cockpit{display:none!important}
+.inCabin #race #dial{display:none!important}
 #race [hidden],#garage [hidden]{display:none!important}
 @media(max-width:700px),(max-height:420px){#garage #stripGo{padding:6px}#race #netDock{top:calc(max(14vh,48px) + clamp(68px,24vh,142px) + 16px)}}
 body.leanDX #race button,body.leanDX #garage button{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
@@ -336,3 +323,8 @@ body.leanDX #race button,body.leanDX #garage button{backdrop-filter:none!importa
 #gfxAdaptRow{margin-top:14px}
 #gfxAdaptRow[hidden]{display:none}
 #gfxChoice #gfxAdapt{width:20px;height:20px;accent-color:#e6b873}
+#garage #villageGo{font:600 12px system-ui;color:#dcf5cd;background:#11201cea;border:1px solid #bde3bc66;border-radius:10px;padding:10px}
+@media(max-width:920px),(max-height:520px){
+ #garage #villageGo{font-size:11px;padding:7px}
+ #garage footer .driveActions #cityDrive:nth-last-child(2){grid-column:auto}
+}

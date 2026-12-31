@@ -842,7 +842,7 @@ window.dxBoot=(()=>{
  get('safeGarage').onclick=()=>{
    try{
      const d=JSON.parse(localStorage.dxPlay||'{}');
-     localStorage.dxPlay=JSON.stringify({...d,vehicle:'bmw',map:14,tokyoDefault:1,mode:0});
+     localStorage.dxPlay=JSON.stringify({...d,vehicle:'bmw',autumn190:true,map:14,tokyoDefault:1,mode:0});
    }catch{}
    location.reload();
  };
@@ -932,9 +932,9 @@ window.dxBoot=(()=>{
           <div id="tabs"></div>
           <div id="options"></div>
         </div>
-        <div class="driveActions"><button id="loopGo" hidden>MAHA LOOP</button><button id="stripGo" hidden>¼ mile</button><button id="cityDrive" hidden>Hongcity</button><button id="go">DRIVE</button></div>
+        <div class="driveActions"><button id="villageGo" hidden>Village</button><button id="loopGo" hidden>MAHA LOOP</button><button id="stripGo" hidden>¼ mile</button><button id="cityDrive" hidden>Hongcity</button><button id="go">DRIVE</button></div>
       </footer>
-      <nav id="legal"><span>Powered by UMAR · v1.8.3</span><a href="./credits.html" target="_blank" rel="noopener">Credits ↗</a></nav>
+      <nav id="legal"><span>Powered by UMAR · v1.9.1</span><a href="./credits.html" target="_blank" rel="noopener">Credits ↗</a></nav>
     </section>
     <section id="race">
       <div id="netDock"><button id="onlineLabel">Online</button><button id="jumpStrip">¼ mile</button></div>
@@ -949,7 +949,6 @@ window.dxBoot=(()=>{
       </div>
       <div id="chain"></div>
       <canvas id="radar" role="button" tabindex="0" aria-label="Expand map (M)" width="520" height="520"></canvas><div id="mapCaption"></div><div id="split"></div><div id="mission"></div>
-      <div id="cockpit" hidden aria-hidden="true"><svg viewBox="0 0 120 120"><use href="#rim"/></svg></div>
       <div id="dial" aria-label="Driving instruments">
         <svg id="tacho" viewBox="0 0 240 112" aria-hidden="true">
             <defs>
@@ -1080,7 +1079,7 @@ window.DXPlay = (() => {
   const $ = (id) => document.getElementById(id);
   MAPS.push({...MAPS[12],name:"Maha · Hongcity",cityStart:true});
   MAPS.push({...MAPS[12],name:"Tokyo",cityStart:true,tokyo:true});
-  let data = { coins: 0, owned: [], map: 14, mode: 0, tilt: false };
+  let data = { coins: 0, owned: [], map: 15, mode: 0, tilt: false };
   try {
     Object.assign(data, JSON.parse(localStorage.dxPlay));
   } catch {}
@@ -1089,8 +1088,12 @@ window.DXPlay = (() => {
       localStorage.dxPlay = JSON.stringify(data);
     } catch {}
   };
+  if(Number(data.map)===16){data.map=15;data.mode=0;data.maha18=1;persist()}
   if(!data.maha18||!MAPS[data.map]){
-    data.map=14;data.mode=0;data.maha18=1;persist();
+    data.map=15;data.mode=0;data.maha18=1;persist();
+  }
+  if(!data.autumn190&&!globalThis.dxBoot?.lite){
+    data.vehicle='jesko';data.autumn190=true;persist();
   }
   const mapIndex=Number(data.map);
 
@@ -1218,10 +1221,10 @@ window.DXGfx = (() => {
   const factories = [];
   // tier: 0 Low, 1 Auto (desktop), 2 High, 3 Ultra
   const TIERS = [
-    { name: "Low", ratio: 1, post: false, samples: 0, shadow: 0, smoke: 140, bloom: 0 },
-    { name: "Medium", ratio: 1, post: true, samples: 4, shadow: 2048, smoke: 320, bloom: 3 },
-    { name: "High", ratio: 1.25, post: true, samples: 4, shadow: 2048, smoke: 600, bloom: 4 },
-    { name: "Ultra", ratio: 1.75, post: true, samples: 4, shadow: 2048, smoke: 900, bloom: 5 },
+    { name: "Low", ratio: 1, post: false, samples: 0, shadow: 0, smoke: window.DXMobile?.isMobile?120:250, bloom: 0 },
+    { name: "Medium", ratio: 1, post: true, samples: 4, shadow: 2048, smoke: window.DXMobile?.isMobile?120:250, bloom: 3 },
+    { name: "High", ratio: 1.25, post: true, samples: 4, shadow: 2048, smoke: window.DXMobile?.isMobile?120:250, bloom: 4 },
+    { name: "Ultra", ratio: 1.75, post: true, samples: 4, shadow: 2048, smoke: window.DXMobile?.isMobile?120:250, bloom: 5 },
   ];
   function create(ctx) {
     const api = { ctx, tier: 1, TIERS };
@@ -1251,209 +1254,9 @@ window.DXGfx = (() => {
 </script>
     <script>__FILM__
 </script>
-    <script>/* Track and scenery detail. Visual only: the drivable limits are unchanged,
-   and everything solid sits outside the barrier at 14 m. */
-DXGfx.use((api) => {
-  const { T, world, road, ribbon, renderer } = api.ctx;
-  const pi = Math.PI,
-    W = window.DXPlay.map.half;
-  const last = () => world.children[world.children.length - 1];
-
-  // Tileable asphalt normal map.
-  const N = 256,
-    height = new Float32Array(N * N);
-  let seed = 913;
-  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (const [cells, amp] of [
-    [32, 0.3],
-    [64, 0.35],
-    [128, 0.35],
-  ]) {
-    const grid = Array.from({ length: cells * cells }, rand),
-      at = (i, j) => grid[(j % cells) * cells + (i % cells)];
-    for (let y = 0; y < N; y++)
-      for (let x = 0; x < N; x++) {
-        const u = (x * cells) / N,
-          v = (y * cells) / N,
-          i = Math.floor(u),
-          j = Math.floor(v),
-          a = u - i,
-          b = v - j;
-        height[y * N + x] +=
-          amp *
-          ((at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) +
-            (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b);
-      }
-  }
-  const data = new Uint8Array(N * N * 4),
-    normal = new T.Vector3();
-  for (let y = 0; y < N; y++)
-    for (let x = 0; x < N; x++) {
-      const h = (i, j) => height[((j + N) % N) * N + ((i + N) % N)];
-      normal
-        .set(h(x - 1, y) - h(x + 1, y), h(x, y - 1) - h(x, y + 1), 0.55)
-        .normalize();
-      data.set(
-        [
-          normal.x * 127.5 + 127.5,
-          normal.y * 127.5 + 127.5,
-          normal.z * 127.5 + 127.5,
-          255,
-        ],
-        (y * N + x) * 4,
-      );
-    }
-  const normals = new T.DataTexture(data, N, N);
-  normals.wrapS = normals.wrapT = T.RepeatWrapping;
-  normals.magFilter = T.LinearFilter;
-  normals.minFilter = T.LinearMipmapLinearFilter;
-  normals.generateMipmaps = true;
-  normals.anisotropy = window.DXMobile.isMobile?1:Math.min(4,renderer.capabilities.getMaxAnisotropy());
-  normals.needsUpdate = true;
-  const asphalt = world.children[1].material;
-  asphalt.bumpMap = null;
-  asphalt.normalMap = normals;
-  asphalt.normalScale.set(0.55, 0.55);
-  if (asphalt.map) asphalt.map.anisotropy = normals.anisotropy;
-  asphalt.needsUpdate = true;
-
-  // Rubber laid down along the two racing lines.
-  for (const [a, b] of [
-    [-5.2, -3.6],
-    [-2.8, -1.6],
-    [1.6, 2.8],
-    [3.6, 5.2],
-  ]) {
-    ribbon(a, b, 0.004, 0.004, 0x08080e);
-    Object.assign(last().material, {
-      transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-    });
-  }
-  const dummy = new T.Object3D();
-  function instances(geometry, material, items, shadow = true) {
-    const mesh = new T.InstancedMesh(geometry, material, items.length);
-    items.forEach(([x, y, z, w, h, d, ry = 0], i) => {
-      dummy.position.set(x, y, z);
-      dummy.scale.set(w, h, d);
-      dummy.rotation.set(0, ry, 0);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-    });
-    mesh.castShadow = shadow;
-    world.add(mesh);
-    return mesh;
-  }
-  const box = new T.BoxGeometry(),
-    steel = new T.MeshStandardMaterial({
-      color: 0x3a3552,
-      roughness: 0.5,
-      metalness: 0.6,
-    }),
-    lamp = new T.MeshBasicMaterial();
-  lamp.color.set(0xffc27a).multiplyScalar(1.35);
-
-  const poles = [],
-    arms = [],
-    heads = [];
-  for (let i = 0; i < 28; i++) {
-    const a = (2 * pi * (i + 0.5)) / 28,
-      s = i % 2 ? 1 : -1;
-    const put = (list, d, y, w, h, dep) => {
-      const [x, , z] = road(a, d * s);
-      list.push([x, y+DXPlay.altitude(a), z, w, h, dep, -a]);
-    };
-    if(DXPlay.map.forks)continue;
-    put(poles, W + 1.3, 2, 0.22, 8, 0.22);
-    put(arms, W + 0.3, 6, 2.2, 0.14, 0.14);
-    put(heads, W - 0.7, 5.88, 0.75, 0.14, 0.34);
-  }
-  instances(box, steel, poles);
-  instances(box, steel, arms);
-  instances(box, lamp, heads, false);
-
-  const isles = [];
-  for (let i = 0; i < 56; i++) {
-    const [x, , z] = road((2 * pi * i) / 56, i % 2 ? W + 3 : -W - 3),
-      w = 1.6 + rand() * 1.1;
-    isles.push([x, -1.05, z, w, 2.2, w, rand() * pi]);
-  }
-  instances(
-    new T.CylinderGeometry(0.75, 1.15, 1, 8),
-    new T.MeshStandardMaterial({
-      color: 0x5b4466,
-      roughness: 1,
-      flatShading: true,
-    }),
-    isles,
-    false,
-  ).visible = window.DXPlay.biome === 0;
-
-  // Start gantry and chequered line, just ahead of the start position.
-  const at = DXPlay.map.forks?-.075:DXPlay.map.objects?-.033:-.22,
-    gantry = new T.Group();
-  for (const s of [-1, 1]) {
-    const post = new T.Mesh(box, steel);
-    const [x, , z] = road(at, (W + 0.9) * s);
-    post.position.set(x, 3.4, z);
-    post.scale.set(0.5, 9, 0.5);
-    post.castShadow = true;
-    gantry.add(post);
-  }
-  function canvasTexture(w, h, paint) {
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    paint(c.getContext("2d"));
-    const t = new T.CanvasTexture(c);
-    t.colorSpace = T.SRGBColorSpace;
-    t.anisotropy = normals.anisotropy;
-    return t;
-  }
-  const sign = canvasTexture(1024, 80, (g) => {
-    g.fillStyle = "#141a30";
-    g.fillRect(0, 0, 1024, 80);
-    g.font = "italic 900 54px Arial";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillStyle = "#fff";
-    g.fillText("DRIFT X   /   POWERED BY UMAR", 512, 43);
-    g.fillStyle = "#ff4820";
-    for (const x of [130, 850]) g.fillRect(x, 26, 44, 28);
-  });
-  const [gx, , gz] = road(at, 0);
-  const beam = new T.Mesh(
-    new T.BoxGeometry(2 * W + 2.3, 1.5, 0.4),
-    [0, 1, 2, 3, 4, 5].map((i) =>
-      i < 4 ? steel : new T.MeshBasicMaterial({ map: sign }),
-    ),
-  );
-  beam.position.set(gx, 7.9, gz);
-  beam.rotation.y = -at;
-  beam.castShadow = true;
-  gantry.add(beam);
-  const chequer = canvasTexture(448, 32, (g) => {
-    for (let x = 0; x < 28; x++)
-      for (let y = 0; y < 2; y++) {
-        g.fillStyle = (x + y) % 2 ? "#14121f" : "#f4f1ff";
-        g.fillRect(x * 16, y * 16, 16, 16);
-      }
-  });
-  const line = new T.Mesh(
-    new T.PlaneGeometry(2 * W - 0.4, 1.9).rotateX(-pi / 2),
-    new T.MeshBasicMaterial({ map: chequer }),
-  );
-  line.position.set(gx, 0.013, gz);
-  line.rotation.y = -at;
-  gantry.add(line);
-  gantry.position.y=DXPlay.altitude(at);world.add(gantry);
-  return null;
-});
-</script>
     <script>/* Sun shadows that follow the car, and a richer sunset reflection map. */
 DXGfx.use((api) => {
-  const { T, renderer, scene, car, world, sun, ribbon, marks, fx } = api.ctx;
+  const { T, renderer, scene, car, world, sun, fx } = api.ctx;
   renderer.shadowMap.enabled = !window.DXMobile.isMobile;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const offset = sun.position.clone();
@@ -1465,23 +1268,6 @@ DXGfx.use((api) => {
   cam.far = 110;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.025;
-
-  // A transparent catcher keeps the original road colours and only adds shade.
-  ribbon(-window.DXPlay.map.half, window.DXPlay.map.half, 0.02, 0.02, 0x000000);
-  const catcher = world.children[world.children.length - 1];
-  catcher.material.dispose();
-  catcher.material = new T.ShadowMaterial({
-    opacity: 0.34,
-    depthWrite: false,
-    side: T.DoubleSide,
-  });
-  catcher.geometry.computeVertexNormals();
-  // ribbon() winds downward; flip the normals so normalBias lifts upward.
-  const n = catcher.geometry.attributes.normal;
-  for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-  catcher.receiveShadow = true;
-  for (const o of world.children)
-    if (o.isInstancedMesh && o !== marks && !o.userData.scenery) o.castShadow = true;
 
   let size = 0,
     blob = null;
@@ -1504,7 +1290,7 @@ DXGfx.use((api) => {
     update(dt, s) {
       const on = size > 0 && fx().shadows;
       sun.castShadow = on;
-      catcher.visible = false;
+
       if(blob)blob.material.opacity=.75;
       // Snap to shadow texels so edges do not shimmer while moving.
       const step = 52 / (size || 1024),
@@ -1515,7 +1301,7 @@ DXGfx.use((api) => {
     },
     garage() {
       sun.castShadow = !!size&&fx().shadows;
-      catcher.visible = false;
+
       if (blob) blob.material.opacity = .75;
       sun.position.copy(offset);
       sun.target.position.set(0, 0, 0);
@@ -1523,270 +1309,7 @@ DXGfx.use((api) => {
   };
 });
 </script>
-    <script>/* Tyre smoke, continuous skid marks, barrier sparks, car lights, flames. */
-DXGfx.use((api) => {
-  const { T, renderer, camera, car, world, marks, red, white, fx } = api.ctx;
-  marks.visible = false; // replaced by the ribbons below
-  const redBase = red.color.clone(),
-    whiteBase = white.color.clone(),
-    rnd = (a) => (Math.random() - 0.5) * a;
-  const rear = (s, side) => {
-    const c = Math.cos(s.yaw),
-      n = Math.sin(s.yaw);
-    const contact=car.userData.rearContacts?.[side>0?1:0];
-    const lateral=contact?.x??side,back=contact?.z??1.42;
-    return [s.x+lateral*c+back*n,s.z-lateral*n+back*c];
-  };
-  const dynamic = (geometry, name, array, size) => {
-    const a = new T.BufferAttribute(array, size);
-    a.setUsage(T.DynamicDrawUsage);
-    geometry.setAttribute(name, a);
-    return a;
-  };
-
-  // Smoke: a pool of soft point sprites.
-  const MAX = 900,
-    pos = new Float32Array(MAX * 3),
-    info = new Float32Array(MAX * 2), // size, alpha
-    vel = new Float32Array(MAX * 3),
-    age = new Float32Array(MAX).fill(9),
-    life = new Float32Array(MAX).fill(1);
-  const smokeGeo = new T.BufferGeometry(),
-    smokePos = dynamic(smokeGeo, "position", pos, 3),
-    smokeInfo = dynamic(smokeGeo, "info", info, 2);
-  const smokeMat = new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: { scale: { value: 500 } },
-    vertexShader: `attribute vec2 info;uniform float scale;varying float a;
-void main(){vec4 mv=modelViewMatrix*vec4(position,1.);a=info.y*smoothstep(.8,3.,-mv.z);
-gl_PointSize=clamp(info.x*scale/max(.05,-mv.z),1.,224.);gl_Position=projectionMatrix*mv;}`,
-    fragmentShader: `varying float a;void main(){vec2 p=gl_PointCoord-.5;
-float d=exp(-16.*dot(p,p))*(1.-smoothstep(.34,.5,length(p)));if(d*a<.002)discard;
-gl_FragColor=vec4(vec3(.95,.97,1.),d*a);
-#include <colorspace_fragment>
-}`,
-  });
-  const smoke = new T.Points(smokeGeo, smokeMat);
-  smoke.frustumCulled = false;
-  world.add(smoke);
-  let next = 0,
-    limit = 320,
-    owed = 0;
-
-  // Skid marks: ring buffer of quads.
-  const SEG = 1600,
-    skid = new Float32Array(SEG * 18),
-    skidGeo = new T.BufferGeometry(),
-    skidPos = dynamic(skidGeo, "position", skid, 3);
-  const skids = new T.Mesh(
-    skidGeo,
-    new T.MeshBasicMaterial({
-      color: 0x070809,
-      transparent: true,
-      opacity: 0.64,
-      depthWrite: false,
-      side: T.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-    }),
-  );
-  skids.frustumCulled = false;
-  skidGeo.setDrawRange(0, 0);
-  world.add(skids);
-  let seg = 0,
-    used = 0,
-    prev = [null, null];
-
-  // Sparks: short bright streaks.
-  const SP = 120,
-    spark = new Float32Array(SP * 6),
-    sv = new Float32Array(SP * 3),
-    sa = new Float32Array(SP).fill(9),
-    sparkGeo = new T.BufferGeometry(),
-    sparkPos = dynamic(sparkGeo, "position", spark, 3);
-  const sparkMat = new T.LineBasicMaterial();
-  sparkMat.color.set(0xffb347).multiplyScalar(4);
-  const sparks = new T.LineSegments(sparkGeo, sparkMat);
-  sparks.frustumCulled = false;
-  world.add(sparks);
-  let si = 0;
-
-  let flames = [],
-    burn = 0,
-    hadGas = false,previousGear=0,previousRPM=0,lockout=0;
-  const size = new T.Vector2();
-
-  window.dxPeerSmoke=(obj,speed)=>{
-    if(!limit||!fx().smoke)return;
-    const {x,y,z}=obj.position;
-    const h=Math.atan2(2*(obj.quaternion.w*obj.quaternion.y+obj.quaternion.x*obj.quaternion.z),
-      1-2*(obj.quaternion.x**2+obj.quaternion.y**2));
-    const c=Math.cos(h),n=Math.sin(h);
-    for(const side of [-.86,.86])
-      puff(x+1.4*n+side*c,z+1.4*c-side*n,{heading:h,v:speed,elevation:y},0);
-  };
-  function puff(x, z, s,lag) {
-    const i = next;
-    next = (next + 1) % limit;
-    pos.set([x+rnd(.12)+Math.sin(s.heading)*lag,(api.ctx.ground?.(x,z,s.elevation,1.2)??DXPlay.altitude(Math.atan2(z,x)))+.13,z+rnd(.12)+Math.cos(s.heading)*lag],i*3);
-    vel.set(
-      [
-        rnd(.85) - Math.sin(s.heading) * s.v * .07,
-        0.32 + Math.random()*.46,
-        rnd(.85) - Math.cos(s.heading) * s.v * .07,
-      ],
-      i * 3,
-    );
-    age[i] = 0;
-    life[i] = .78 + Math.random()*.54;
-  }
-  function clear() {
-    age.fill(9);
-    sa.fill(9);
-    info.fill(0);
-    spark.fill(0);
-    smokeInfo.needsUpdate = sparkPos.needsUpdate = true;
-    seg = used = burn = owed = previousGear = previousRPM = lockout = 0;hadGas=false;
-    prev = [null, null];
-    skidGeo.setDrawRange(0, 0);
-    flames.forEach((f) => (f.visible = false));
-  }
-  return {
-    quality(tier) {
-      limit = window.DXMobile.isMobile?35:tier.smoke;
-      next = 0;
-      age.fill(9);
-      info.fill(0);
-      smokeInfo.needsUpdate = true;
-    },
-    reset: clear,
-    carBuilt() {
-      flames = [];
-      car.traverse((o) => o.userData.flame && flames.push(o));
-    },
-    garage() {
-      red.color.copy(redBase);
-      white.color.copy(whiteBase);
-      flames.forEach((f) => (f.visible = false));
-    },
-    update(dt, s) {
-      red.color.copy(redBase).multiplyScalar(s.brake ? 4 : 1.25);
-      white.color.copy(whiteBase).multiplyScalar(1.8);
-
-      // Pulse once per shift or lift. No sustained flame while holding NOS.
-      const engine=s.engine;
-      lockout=Math.max(0,lockout-dt);
-      if(engine){
-        const shift=previousGear>0&&engine.gear!==previousGear;
-        const lift=hadGas&&!s.gas&&previousRPM>=4500;
-        if((shift||lift)&&!lockout){burn=.15;lockout=.2}
-        previousGear=engine.gear;previousRPM=engine.rpm;hadGas=s.gas;
-      }
-      const intensity=Math.sqrt(burn/.15);
-      for(const f of flames){
-        f.visible=burn>0;
-        if(f.visible)f.scale.set(intensity,intensity,intensity*(.96+.12*Math.sin(110*burn)));
-      }
-      burn=Math.max(0,burn-dt);
-      const sliding = s.drift || (s.brake && s.v > 18);
-      for (let w = 0; w < 2; w++) {
-        const [x, z] = rear(s, w ? 0.98 : -0.98),
-          p = prev[w];
-        if (!sliding) prev[w] = null;
-        else if (!p) prev[w] = [x, z];
-        else {
-          const dx = x - p[0],
-            dz = z - p[1],
-            len = Math.hypot(dx, dz);
-          if (len > 0.4) {
-            const ox = (-dz / len) * 0.14,
-              oz = (dx / len) * 0.14;
-            if (len < 4) {
-              const q = [
-                [p[0] - ox, p[1] - oz],
-                [p[0] + ox, p[1] + oz],
-                [x - ox, z - oz],
-                [x - ox, z - oz],
-                [p[0] + ox, p[1] + oz],
-                [x + ox, z + oz],
-              ];
-              q.forEach(([a, b], k) => skid.set([a, (api.ctx.ground?.(a,b,s.elevation,1.2)??DXPlay.altitude(Math.atan2(b,a)))+.016, b], seg * 18 + k * 3));
-              seg = (seg + 1) % SEG;
-              used = Math.min(SEG, used + 1);
-              skidGeo.setDrawRange(0, used * 6);
-              skidPos.needsUpdate = true;
-            }
-            prev[w] = [x, z];
-          }
-        }
-      }
-
-      if (s.drift && fx().smoke) {
-        const rate=Math.min(65,limit*.27);
-        owed += dt*rate;
-        for (; owed >= 1; owed--) {
-          for(const side of [-.98,.98]){
-            const [x,z]=rear(s,side);
-            puff(x,z,s,s.v*(owed-1)/rate);
-          }
-        }
-      } else owed = 0;
-      const drag = Math.exp(-dt * 1.8);
-      for (let i = 0; i < limit; i++) {
-        if (age[i] > life[i]) {
-          info[i * 2 + 1] = 0;
-          continue;
-        }
-        age[i] += dt;
-        const t = Math.min(1, age[i] / life[i]);
-        for (let k = 0; k < 3; k++) {
-          pos[i * 3 + k] += vel[i * 3 + k] * dt;
-          vel[i * 3 + k] *= drag;
-        }
-        info[i * 2] = 0.52 + Math.sqrt(t)*1.55;
-        info[i * 2 + 1] = fx().smoke ? .145 * Math.min(1,t*16) * (1-t)*(1-t) : 0;
-      }
-      smokePos.needsUpdate = smokeInfo.needsUpdate = true;
-      renderer.getDrawingBufferSize(size);
-      smokeMat.uniforms.scale.value =
-        size.y * 0.5 * camera.projectionMatrix.elements[5];
-
-      if (s.hit) {
-        const a = Math.atan2(s.z, s.x),
-          cx = s.x + Math.cos(a) * s.hit,
-          cz = s.z + Math.sin(a) * s.hit;
-        for (let k = 0; k < 36; k++) {
-          const i = si;
-          si = (si + 1) % SP;
-          sa[i] = 0;
-          sv.set(
-            [
-              rnd(12) - Math.cos(a) * s.hit * 4,
-              1 + Math.random() * 6,
-              rnd(12) - Math.sin(a) * s.hit * 4,
-            ],
-            i * 3,
-          );
-          spark.set([cx, s.elevation+.45, cz, cx, s.elevation+.45, cz], i * 6);
-        }
-      }
-      for (let i = 0; i < SP; i++) {
-        if (sa[i] > 0.55) {
-          spark.fill(0, i * 6, i * 6 + 6);
-          continue;
-        }
-        sa[i] += dt;
-        sv[i * 3 + 1] -= 18 * dt;
-        for (let k = 0; k < 3; k++) {
-          spark[i * 6 + k] += sv[i * 3 + k] * dt;
-          spark[i * 6 + 3 + k] = spark[i * 6 + k] - sv[i * 3 + k] * 0.03;
-        }
-      }
-      sparkPos.needsUpdate = true;
-    },
-  };
-});
+    <script>__DRIFTFX__
 </script>
     <script>/* Scenery for Night City and Mountain Road, and the time-attack gate. */
 DXGfx.use((api) => {
@@ -1796,76 +1319,6 @@ DXGfx.use((api) => {
     pi = Math.PI,
     index = P.biome,
     hemi = scene.children.find((o) => o.isHemisphereLight);
-  const dummy = new T.Object3D();
-  function instances(geo, color, items, glow = 1) {
-    const m = new T.MeshBasicMaterial({ color });
-    m.color.multiplyScalar(glow);
-    const mesh = new T.InstancedMesh(geo, m, items.length);
-    items.forEach(([x, y, z, w, h, d, ry = 0], i) => {
-      dummy.position.set(x, y, z);
-      dummy.scale.set(w, h, d);
-      dummy.rotation.set(0, ry, 0);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-    });
-    world.add(mesh);
-  }
-  const box = new T.BoxGeometry();
-  if (index === 1 && !P.map.objects) {
-    // Neon edge strips, light pylons and towers close to the road.
-    for (const [s, color] of [
-      [-1, 0x00e5ff],
-      [1, 0xff2bd6],
-    ]) {
-      const strips = [],
-        towers = [],
-        bands = [];
-      for (let i = 0; i < 180; i++) {
-        const a = (2 * pi * i) / 180,
-          [x, , z] = road(a, s * (W + 0.45));
-        strips.push([x, 0.95, z, 0.12, 0.12, (2 * pi * (P.map.r0 + s * W)) / 260, -a]);
-      }
-      for (let i = 0; i < 26; i++) {
-        const a = (2 * pi * (i + (s > 0 ? 0.5 : 0))) / 26,
-          [x, , z] = road(a, s * (W + 9 + (i % 3) * 3)),
-          h = 10 + ((i * 37) % 17);
-        towers.push([x, h / 2 - 2, z, 5, h, 5, -a]);
-        for (let y = 3; y < h - 2; y += 3.5) bands.push([x, y, z, 5.08, 0.22, 5.08, -a]);
-      }
-      for(const [x,,z,w,,l,yaw] of towers)api.ctx.wallBox(x,z,yaw,w,l);
-      instances(box, 0x141231, towers);
-      instances(box, color, bands, 1.3);
-    }
-  }
-  if (index === 2 && !P.map.objects && !P.map.forks) {
-    const trunks = [],
-      pines = [],
-      rocks = [],
-      snow = [];
-    for (let i = 0; i < 150; i++) {
-      const a = (2 * pi * i) / 150,
-        s = i % 2 ? 1 : -1,
-        [x, , z] = road(a, s * (W + 4 + ((i * 13) % 9))),
-        h = 4 + ((i * 7) % 5);
-      trunks.push([x, 0.6, z, 0.4, 1.2, 0.4]);
-      pines.push([x, 1 + h / 2, z, 1.7, h, 1.7]);
-    }
-    for (let i = 0; i < 18; i++) {
-      const a = (2 * pi * i) / 18,
-        r = Math.max(165,P.map.r0+P.map.amp+W+41) + ((i * 29) % 40),
-        h = 38 + ((i * 17) % 30);
-      rocks.push([Math.cos(a) * r, h / 2 - 3, Math.sin(a) * r, 30, h, 30, i]);
-      snow.push([Math.cos(a) * r, h * 0.86 - 3, Math.sin(a) * r, 8.6, h * 0.285, 8.6, i]);
-    }
-    const cone = new T.ConeGeometry(1, 1, 7);
-    if(P.mapIndex!==7)instances(box, 0x3b2730, trunks);
-    if(P.mapIndex===6)instances(cone,0xe3f6ff,pines.map(([x,y,z,w,h])=>[x,y+h*.16,z,w*.78,h*.75,w*.78]));
-    if(P.mapIndex===7)instances(box,0xa24d29,pines.map(([x,y,z,w,h])=>[x,y-1,z,w*1.3,h*1.25,w*1.6,y]));
-    if(P.mapIndex!==7)instances(cone, P.mapIndex===6?0x60899b:0x1f4038, pines);
-    instances(P.mapIndex===7?box:cone,P.mapIndex===6?0x7795b2:P.mapIndex===7?0xb15a32:0x4d3d58, rocks);
-    if(P.mapIndex!==7)instances(cone, 0xf3e3ea, snow);
-  }
-
   const gate = new T.Mesh(
     new T.TorusGeometry(W - 1, 0.22, 8, 48, pi),
     new T.MeshBasicMaterial({ fog: false }),
@@ -1953,19 +1406,20 @@ DXGfx.use((api) => {
   }
   geo.setAttribute('position',new T.BufferAttribute(seeds,3));
   geo.setAttribute('tip',new T.BufferAttribute(tips,1));
-  const u={clockDX:{value:0},originDX:{value:new T.Vector3()},rearDX:{value:new T.Vector2()},brakeDX:{value:0},speedDX:{value:0}};
+  const u={snowDX:{value:api.ctx.winter?1:0},clockDX:{value:0},originDX:{value:new T.Vector3()},rearDX:{value:new T.Vector2()},brakeDX:{value:0},speedDX:{value:0}};
   const rain=new T.LineSegments(geo,new T.ShaderMaterial({
     uniforms:u,transparent:true,depthWrite:false,
     vertexShader:`
       attribute float tip;
-      uniform float clockDX,brakeDX,speedDX;
+      uniform float clockDX,brakeDX,speedDX,snowDX;
       uniform vec3 originDX;
       uniform vec2 rearDX;
       varying vec4 tint;
       void main(){
-        vec3 p=cameraPosition+vec3((position.x-.5)*36.,14.*fract(position.y-clockDX*1.22)-6.,(position.z-.5)*36.);
-        p+=tip*vec3(.05,.52,0.);
-        p.xz-=tip*rearDX*speedDX*.009;
+        vec3 field=vec3(36.,14.,36.);
+        vec3 q=position*field+vec3(snowDX*sin(clockDX+position.z*15.),-clockDX*mix(17.,1.4,snowDX),0.);
+        vec3 p=cameraPosition+mod(q-cameraPosition+field*.5,field)-field*.5;
+        p+=tip*mix(vec3(.05,.52,0.),vec3(.018,.033,0.),snowDX);
         vec3 rel=p-originDX;
         float d=dot(rel.xz,rearDX);
         float l=abs(dot(rel.xz,vec2(rearDX.y,-rearDX.x)));
@@ -1974,6 +1428,8 @@ DXGfx.use((api) => {
         float red=brakeDX*exp(-abs(d-2.5)-abs(l-.75)-abs(rel.y-.65));
         tint=vec4(vec3(.42,.58,.79)+vec3(.53,.4,.21)*cone+vec3(1.,-.46,-.65)*red,
           (.18+.42*cone+.21*red)*(1.-tip*.83)*smoothstep(.6,3.,distance(p,cameraPosition)));
+        if(snowDX>.5)tint=vec4(.92,.97,1.,.84);
+        if((abs(d)<2.65&&l<1.25&&rel.y<1.65)||distance(p,cameraPosition)<1.2||rel.y<0.)tint.a=0.;
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`varying vec4 tint;void main(){gl_FragColor=tint;}`
@@ -1981,7 +1437,7 @@ DXGfx.use((api) => {
   rain.frustumCulled = false;
   rain.visible = false;
   world.add(rain);
-  const road = world.children[1].material,
+  const 
     hemi = scene.children.find((o) => o.isHemisphereLight),
     bright = [sun.intensity, hemi.intensity];
   let wet = null,
@@ -1990,7 +1446,7 @@ DXGfx.use((api) => {
     if (on === wet) return;
     wet = on;
     rain.visible = on;
-    road.normalScale.setScalar(on?.25:.34);
+
     sun.intensity = on ? bright[0] * 0.55 : bright[0];
     hemi.intensity = on ? bright[1] * 0.72 : bright[1];
   }
@@ -2003,7 +1459,8 @@ DXGfx.use((api) => {
       if (!document.body.matches(".dxSpecial,.dxReplay")) window.DXCar.camera(camera, s, dt, fx().speed);
       weather(!!fx().rain);
       if(scene.fog&&!document.body.classList.contains("mahaDrive"))scene.fog.density=.0065;
-      rain.visible=wet&&!s.covered;
+      u.snowDX.value=api.ctx.winter||s.frozenZone?1:0;
+      rain.visible=(wet||!!u.snowDX.value)&&!s.covered;
       if (!rain.visible) return;
       t += dt;
       const n = api.tier ? N : (DXMobile.touch?165:300);
@@ -2216,9 +1673,11 @@ window.DXAudio = (() => {
       set(nodes.tread.gain,(.038+.065*velocity)*Math.min(1,Math.abs(s.v)/8));
       set(nodes.spray.gain,wet*(velocity*.087+slip*.39),.095);
       set(nodes.thunder.gain,wet*(.023+.004*Math.sin(now*.94)),.36);
-      set(nodes.wind.gain, Math.min(0.2, (s.v * s.v) / 12000));
+      const open=s.windowOpen||0;
+      set(nodes.wind.gain, Math.min(0.2, (s.v * s.v) / 12000)*(1+.25*open));
+      set(nodes.master.gain,.5+.045*open);
       set(nodes.rain.gain, rainOn ? (s.covered ? .008 : .026+.004*Math.sin(now*1.35)) : 0, 0.3);
-      set(nodes.cabin.frequency, cam === 2 ? 1600 : 9000);
+      set(nodes.cabin.frequency, cam === 2 ? 1600+6700*open : 9000+1800*open);
       // Echo swells under the start gantry and beside the city.
       const a = Math.atan2(s.z, s.x);
       set(nodes.send.gain, Math.abs(a + 0.22) < 0.12 ? 0.55 : a > 0.3 && a < 2.1 ? 0.22 : 0.05, 0.15);
@@ -2267,10 +1726,11 @@ window.DXUI = (() => {
     ["Obsidian", "s-dark", 0xffffff, 3, 0x6677aa, 0x08080c, 0.55],
     ["Neon Rain", "s-neon", 0x37d8ff, 2.6, 0xff48c4, 0x161038, 1.3],
     ["White", "s-white", 0xffffff, 1.7, 0xffffff, 0xd8dbe2, 2.3],
+    ["Autumn", "", 0xffeddb, 2.9, 0xc1d0ff, 0x565f80, 1.91],
   ];
   let studio = 0;
   try {
-    studio = +localStorage.dxStudio % STUDIOS.length || 0;
+    studio = JSON.parse(localStorage.dxBMW||'{}').autumn190?(+localStorage.dxStudio % STUDIOS.length || 0):4;
   } catch {}
 
   function garage({ sun, hemi, redraw, buzz }) {
@@ -2468,6 +1928,7 @@ window.DXMobile = (() => {
   try{Object.assign(save,JSON.parse(localStorage.dxBMW))}catch{}
   if(save.q===3)save.q=2; if(dxBoot.lite)save.q=1;
   const tune=save.tune;
+  if(!save.autumn190){save.autumn190=true;tune.color='#ffffff';try{localStorage.dxStudio=4}catch{}}
   function persist(){try{localStorage.dxBMW=JSON.stringify(save)}catch{}}
   let tab=0,angle=2.43,playing=false,low=false,keys={},cam=0;
   __LOD_JS__
@@ -2477,6 +1938,8 @@ window.DXMobile = (() => {
   if(save.adapt===undefined)save.adapt=true;
   __AUTUMN__
   __VERGE__
+  __SHOWROOM__
+  __WETDRIVE__
   __PLAYER_JS__
   function button(id, label, action, on, cls = "") {
     let b = document.createElement("button");
@@ -2509,129 +1972,7 @@ window.DXMobile = (() => {
   __WORLD_JS__
   __WORLDMAP__
 
-  function ribbon(d, e, h, j, color, n = expanded||network?1024:256) {
-    let v = [],
-      col = [];
-    for (let i = 0; i < n; i++) {
-      let a = (2 * pi * i) / n,
-        b = (2 * pi * (i + 1)) / n,
-        c = new T.Color(Array.isArray(color) ? color[i % color.length] : color);
-      if(network&&abs(d)>W-3.1&&forkOffset(M,(a+b)/2)*d>0)continue;
-      if (color === 0xffffff && i % 4 > 1) continue;
-      for (let [ang, w, y] of [
-        [a, d, h],
-        [a, e, j],
-        [b, d, h],
-        [b, d, h],
-        [a, e, j],
-        [b, e, j],
-      ]) {
-        let p = road(ang, w);
-        p[1] += y;
-        v.push(...p);
-        col.push(c.r, c.g, c.b);
-      }
-    }
-    let g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(v, 3));
-    g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
-    add(
-      world,
-      g,
-      new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
-    );
-  }
-  add(
-    world,
-    new T.PlaneGeometry(16000,16000,128,128),
-    flat(0x51435f),
-    0,
-    ridge?-20:-.05,
-    0,
-  ).rotation.x = -pi / 2;
-  ribbon(-W, W, 0, 0, DXPlay.biome===1 ? 0x1d1b30 : 0x363448);
-  ribbon(-0.09, 0.09, 0.009, 0.009, 0xffc348);
-  for(let s of [-1,1]){
-    ribbon(s*W*.49-.07,s*W*.49+.07,.012,.012,0xffffff);
-    if(winter)ribbon(s*(W-3.5),s*(W-2.1),.015,.015,0xd8edf5);
-  }
-  for (let s of [-1, 1]) {
-    ribbon((W - 3) * s, (W - 2.8) * s, 0.01, 0.01, 0xffdf90);
-    ribbon((W - 2.1) * s, W * s, 0.01, 0.01, [0xfc514d, 0xfde6cc]);
-  }
-  let seed = 28;
-  function rand() {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  }
-  let blocks = [],
-    windows = [],
-    palms = [],
-    leaves = [];
-  function inst(list, m) {
-    let mesh = new T.InstancedMesh(new T.BoxGeometry(), m, list.length),
-      o = new T.Object3D();
-    list.forEach(([x, y, z, w, h, d, a = 0, b = 0], i) => {
-      o.position.set(x, y, z);
-      o.scale.set(w, h, d);
-      o.rotation.set(b, a, 0, "YXZ");
-      o.updateMatrix();
-      mesh.setMatrixAt(i, o.matrix);
-    });
-    world.add(mesh);
-    return mesh;
-  }
-  for (let i = 0; i < 68; i++) {
-    let a = rand() * 1.8 + 0.3,
-      r = i < 56 ? max(146,M.r0+M.amp+W+12) + rand() * 38 : rand() * 27,
-      x = cos(a) * r,
-      z = sin(a) * r,
-      h = 9 + rand() ** 2 * 53;
-    blocks.push([x, h / 2 - 1.4, z, 11, h + 2.8, 11]);
-    for (let j = 3; j < h; j += 2.6)
-      if (rand() > 0.35) windows.push([x, j, z, 11.08, 0.4, 11.08]);
-  }
-  const towers = inst(blocks, flat(0x302b50));
-  let lights = inst(windows, flat(0xffb88c));
-  towers.visible = !expanded&&DXPlay.biome!==2;
-  if(towers.visible)for(const [x,,z,w,,l] of blocks)walls.insert(boxAt(x,z,0,w/2,l/2)); // mountain has no city or palms
-  for (let i = 0; i < 56; i++) {
-    let [x, , z] = road((2 * pi * i) / 56, i % 2 ? W + 3 : -W - 3),
-      h = 5 + rand() * 4;
-    palms.push([x, h / 2, z, 0.32, h, 0.32]);
-    for (let j = 0; j < 8; j++) {
-      let a = (j * pi) / 4;
-      leaves.push([
-        x + sin(a) * 1.25,
-        h,
-        z + cos(a) * 1.25,
-        0.65,
-        0.17,
-        3,
-        a,
-        rand() - 0.48,
-      ]);
-    }
-  }
-  inst(palms, flat(0x362239)).visible = DXPlay.biome===0;
-  inst(leaves, flat(0x162438)).visible = DXPlay.biome===0;
-  const disc = add(
-    world,
-    new T.CircleGeometry(25, 48),
-    flat(0xffebaf),
-    63,
-    47,
-    -218,
-  );
-  let marks = new T.InstancedMesh(
-      new T.BoxGeometry(0.26, 0.005, 0.63),
-      flat(0x1c192c),
-      480,
-    ),
-    mark = new T.Object3D(),
-    mi = 0;
-  marks.count = 0;
-  world.add(marks);
+  const disc=new T.Object3D(); // Camera compatibility anchor, never rendered.
   const gpu = true;
   const state = { x: window.DXPlay.map.r0 + window.DXPlay.map.amp, z: 0, v: 0, yaw: 0, heading: 0, drift: false, brake: false, gas: false, hit: 0 };
   let gfx = null;
@@ -2708,91 +2049,6 @@ window.DXMobile = (() => {
     metal.metalness = 0.88;
     metal.roughness = 0.22;
     rubber.roughness = 0.96;
-    const grain = document.createElement("canvas");
-    grain.width = grain.height = 256;
-    const gc = grain.getContext("2d"),
-      pixels = gc.createImageData(256, 256);
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      let n=186+rand()*52;
-      pixels.data.set([n, n, n, 255], i);
-    }
-    gc.putImageData(pixels, 0, 0);
-    const asphalt = new T.CanvasTexture(grain);
-    asphalt.wrapS = asphalt.wrapT = T.RepeatWrapping;
-    const floor = world.children[0],
-      track = world.children[1];
-    floor.visible = true;
-    if (DXPlay.biome===2) floor.material.color.set(winter?0xddefff:desert?0xd28246:forest?0x527639:0x34403a);
-    if(fields)floor.material.color.setHex(0x748432);
-    if(expanded&&DXPlay.biome===1)floor.material.color.setHex(0x303447);
-    if(floor.visible){
-      const grit=asphalt.clone();grit.repeat.set(65,65);grit.needsUpdate=true;
-      floor.material.map=grit;floor.material.needsUpdate=true;
-    }
-    disc.visible = false;
-    let pos = track.geometry.attributes.position,
-      uv = [];
-    for (let j = 0; j < pos.count; j++)
-      uv.push(pos.getX(j) / 6, pos.getZ(j) / 6);
-    track.geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    track.geometry.computeVertexNormals();
-    track.material=asphaltDX();track.receiveShadow=true;
-    // Periodic noise field shared by the atmosphere and sea.
-    const bytes = new Uint8Array(48 ** 3);
-    for (let i = 0; i < bytes.length; i++) bytes[i] = rand() * 255;
-    const volume = new T.Data3DTexture(bytes, 48, 48, 48);
-    volume.format = T.RedFormat;
-    volume.minFilter = volume.magFilter = T.LinearFilter;
-    volume.wrapS = volume.wrapT = volume.wrapR = T.RepeatWrapping;
-    volume.needsUpdate = true;
-    U.field = { value: volume };
-    const shared = `
- uniform highp sampler3D field;
- uniform float clockSec,detail,cloudOn,wavePower,night;
- vec3 dusk(vec3 c){return mix(c,c*vec3(.06,.07,.2)+vec3(.012,.006,.035),night);}
- varying vec3 wp;
- const vec3 sunDir=vec3(-0.36,0.195,-0.912);
- float n3(vec3 p){return texture(field,p/48.).r;}
- float fb(vec3 p){return n3(p)*.57+n3(p*2.09)*.28+n3(p*4.23)*.15;}
- vec3 atmosphere(vec3 ray){
- float mu=dot(ray,sunDir),y=max(.0,ray.y),air=1./(y+.12);
- vec3 beta=vec3(.045,.093,.204);
- vec3 tr=exp(-beta*air);
- float rayleigh=.75*(1.+mu*mu);
- float mie=.057/pow(max(.03,1.81-1.8*mu),1.5);
- vec3 c=(1.-tr)*vec3(.28,.48,.98)*rayleigh+.024;
- c+=vec3(1.,.28,.09)*exp(-y*5.)*(.45+.53*mu*mu);
- c+=vec3(1.,.64,.31)*tr*(.14*mie+smoothstep(.998,.99835,mu)*3.);
- return mix(vec3(.88,.48,.47),c,smoothstep(-.045,.036,ray.y));}
- `;
-    const vert = `varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
-    const water = add(
-      world,
-      new T.PlaneGeometry(700, 700, 156, 156).rotateX(-Math.PI / 2),
-      new T.ShaderMaterial({
-        uniforms: U,
-        vertexShader: `
- varying vec3 wp;uniform float clockSec,wavePower;
- void main(){wp=position;wp.y=-1.35+wavePower*(.17*sin(position.x*.55+clockSec*1.5)+.12*sin(position.z*.71+clockSec));
- gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-        fragmentShader:
-          shared +
-          `
- void main(){
- vec3 eye=normalize(cameraPosition-wp);
- vec3 q=vec3(wp.x*.44,clockSec*.27,wp.z*1.6);
- vec2 ripple=vec2(fb(q),fb(q+12.))-.5;
- vec3 norm=normalize(vec3((ripple.x*.4+.08*cos(wp.x*.55+clockSec*1.5))*wavePower,1.,(ripple.y*.56+.08*cos(wp.z*.71+clockSec))*wavePower));
- vec3 refl=reflect(-eye,norm);
- float fresnel=.14+.8*pow(1.-max(0.,dot(eye,norm)),4.);
- vec3 sea=mix(vec3(.016,.17,.245),atmosphere(refl),fresnel);
- sea+=vec3(1.,.69,.28)*pow(max(0.,dot(refl,sunDir)),110.)*.8;
- gl_FragColor=vec4(dusk(mix(sea,vec3(.81,.45,.42),smoothstep(55.,210.,distance(cameraPosition,wp)))),1.);
- #include <colorspace_fragment>
- }`,
-      }),
-    );
-    water.visible = false;
     gfx = window.DXGfx.create({
       T,
       renderer,
@@ -2802,11 +2058,9 @@ window.DXMobile = (() => {
       world,
       sun,
       road,
-      radius,ground:surfaceY,reflectRoad,
+      radius,ground:surfaceY,winter,
       wallBox:(x,z,yaw,w,l)=>walls.insert(boxAt(x,z,yaw,w/2,l/2)),
-      ribbon,
       U,
-      marks,
       red,
       white,
       fx: () => fx,
@@ -2816,7 +2070,7 @@ window.DXMobile = (() => {
       if (!playing) {
         wetUniforms.dxWater.value=0;
         gfx.garage();
-        gfx.preview(dt);
+        captureShowroom();gfx.preview(dt);
         return;
       }
       time += dt;
@@ -2825,10 +2079,10 @@ window.DXMobile = (() => {
       U.wavePower.value = fx.waves ? 1 : 0;
       U.detail.value = save.q >= 2 ? 2 : 1;
 
-      streamMaha(dt);
+      streamMaha(dt);villageView();state.frozenZone=frozenTyres(state);
       if(district?.visible)cityView(cam>=3?camera.position.x:state.x,cam>=3?camera.position.z:state.z,low?(DXMobile.touch?(Math.max(116,([210,158,235][save.q]-pressure*20))):360):0);
       for(const o of world.children)if(o.userData.orchard)o.visible=o.userData.orchard.distanceToSquared(car.position)<(isMobile?6000:40000);
-      gfx.render(dt, state);
+      wetDriveStep();renderDistrict(dt);
       state.hit = 0;
     };
   }
@@ -2845,7 +2099,7 @@ window.DXMobile = (() => {
     camera.far=low&&phone?(([215,150,320][save.q]-pressure*18)):520;
     camera.aspect=width/height;
     camera.updateProjectionMatrix();
-    lights.visible = !expanded&&(DXPlay.biome===1 || (!low && DXPlay.biome===0));
+
     $("quality").textContent = ["HD", "Smooth", "Ultra HD"][save.q];
     document.body?.classList?.toggle("leanDX",low);
     gfx?.quality(tier);chooseLod();phoneDetail();
@@ -2874,6 +2128,7 @@ window.DXMobile = (() => {
   __TRAFFIC-MODELS__
   __DRIVERS__
   __STRIP__
+  __VILLAGE__
   __COCKPIT__
   __ONLINE__
   __DRAG__
@@ -2888,6 +2143,7 @@ window.DXMobile = (() => {
     else if(inCity){x=78;z=-717;yaw=heading=pi/2}
     if(inCity&&maha&&loopSpawn&&!parkStart){x=-880;z=-2240;yaw=heading=0}
     if(inCity&&parkStart){x=stripX-4;z=stageZ+2.41;yaw=heading=0}
+    if(inCity&&villageStart&&!parkStart){x=-495;z=villageZ;yaw=heading=-pi/2}
     clearImpact();
     if(district)district.visible=!!inCity;
     runTime = 0;
@@ -2895,12 +2151,13 @@ window.DXMobile = (() => {
     window.DXPlay.reset();
     window.DXPlay.hud();
     clearInputs();
-    marks.count = mi = 0;
+
     Object.assign(state, { x, z, v, yaw, heading, drift: false, brake: false, gas: false, hit: 0 });
     state.boost=nosEmpty=false;
     window.DXUI.resetCluster();
     if(bodyPivot)bodyPivot.rotation.set(0,0,0);
-    state.throttle=0;state.handbrake=false;state.engine=null;state.onStreet=false;state.elevation=inCity&&M.tokyo&&!parkStart?surfaceY(x,z,22.2,1):surfaceY(x,z);state.supportX=x;state.supportZ=z;
+    state.throttle=0;state.handbrake=false;state.engine=null;state.onStreet=false;state.elevation=inCity&&M.tokyo&&!parkStart&&!villageStart?surfaceY(x,z,22.2,1):surfaceY(x,z);state.supportX=x;state.supportZ=z;
+    driftControl.reset(state);
     rollCar(0,false,null);
     gfx?.reset();
     $("radar").classList.remove("big");$("mapCaption").textContent=(M.cityStart&&!inCity?"Alpine Junction":M.name)+(M.km?" · "+M.km+" km":"");
@@ -2911,9 +2168,9 @@ window.DXMobile = (() => {
     if(on&&!playing)beginReveal();
     else if(!on)endReveal();
     if(!on){
-      parkStart=false;loopSpawn=false;clearDrag();disconnectRoom();updateCabin(false);
+      villageStart=false;parkStart=false;loopSpawn=false;clearDrag();disconnectRoom();updateCabin(false);
       selectView(0);
-      $("cockpit").hidden=true;
+
       camera.near=.06;
     }
 
@@ -2923,6 +2180,11 @@ window.DXMobile = (() => {
     perfFrames=perfTime=0;$("fps").textContent="";
     if (on) {
       ui.road();
+      if(M.cityStart){
+        sun.color.setHex(0xffebd7);sun.intensity=1.33;
+        const ambient=scene.children.find(o=>o.isHemisphereLight);
+        ambient.color.setHex(0xdce5ff);ambient.intensity=1.06;
+      }
       window.DXAudio.start();
 
     } else {
@@ -2978,6 +2240,7 @@ window.DXMobile = (() => {
   $("radar").onkeydown=e=>{if(e.key==="Enter")$("radar").click()};
   let trackLayer;
   function route(c,m,dots=[]){
+    if(playing&&!D.mode&&onVillageRoute(x,z))return villageRadar(c);
     if(maha&&playing&&!D.mode&&x< -825&&loopPoints.length)return mahaRadar(c);
     if(m.cityStart&&playing&&z< -2345&&abs(x-stripX)<220)return parkRadar(c);
     if(m.tokyo&&(!playing||D.mode===0))return tokyoRadar(c);
@@ -3096,9 +2359,7 @@ window.DXMobile = (() => {
     hubBox.showModal();
   });
   let rear=false,traffic=[],cooldown=0,weatherTime=0;
-  const fleetPool=[], flakes=document.createElement("canvas");
-  flakes.id="flakes";$("view").after(flakes);
-  $("rear").onclick=()=>{rear=!rear;$("rear").classList.toggle("selected",rear);$("rear").textContent=rear?"Front":"Rear";invalidate()};
+  const fleetPool=[];
   // Combine rigid vehicle parts once so each road vehicle needs one draw call.
   function commuter(kind,tint){
     const verts=[],colors=[],normals=[];
@@ -3152,7 +2413,7 @@ window.DXMobile = (() => {
     if(rear)$("rear").click();
     for(const b of traffic)if(b.npc)freeDriver(b.obj);
     cooldown=0;traffic=[];fleetPool.forEach(b=>b.obj.visible=false);
-    flakes.hidden=!playing||!(winter||(!gpu&&fx.rain));
+
     if(!playing||(!D.flow&&!roomCode))return;
     if(M.cityStart&&!D.mode)return startCityNPC();
     const n=isMobile?3:expanded?(D.flow===1?32:60):(D.flow===1?12:24);
@@ -3191,23 +2452,6 @@ window.DXMobile = (() => {
     }
     return passes;
   }
-  function updateWeather(dt){
-    flakes.hidden=!playing||!(winter||(!gpu&&fx.rain));
-    if(winter||(!gpu&&fx.rain)){
-      weatherTime+=dt;
-      if(flakes.width!==innerWidth||flakes.height!==innerHeight){flakes.width=innerWidth;flakes.height=innerHeight}
-      const g=flakes.getContext("2d");g.clearRect(0,0,innerWidth,innerHeight);
-      g.fillStyle="#fffD";g.beginPath();
-      for(let i=0;i<(low?110:320);i++){
-        let u=(i*437.61+weatherTime*18+sin(i+weatherTime)*12+innerWidth)%innerWidth,
-          y=(i*113.7+weatherTime*(41+(i%7)*13))%innerHeight;
-        if(winter){g.moveTo(u,y);g.arc(u,y,.7+(i%4)*.35,0,tau)}
-        else{const d=(y+weatherTime*450)%innerHeight;g.moveTo(u,d);g.lineTo(u+2,d+10)}
-      }
-      if(winter)g.fill();else{g.strokeStyle="#d1e5ff92";g.stroke()}
-    }
-  }
-
   let grid=null;
   const pool=[];
   function makeRacer(team){
@@ -3309,6 +2553,8 @@ window.DXMobile = (() => {
     race(true);
   };
   $("unrotate").onclick = () => race(false);
+  $("villageGo").hidden=!M.cityStart;
+  $("villageGo").onclick=()=>{if(swapping)return;D.mode=0;P.persist();villageStart=true;loopSpawn=parkStart=false;$("go").click()};
   $("loopGo").hidden=!maha;
   $("loopGo").onclick=()=>{if(swapping)return;D.mode=0;P.persist();loopSpawn=true;parkStart=false;$("go").click()};
   $("stripGo").hidden=!M.cityStart;
@@ -3324,7 +2570,7 @@ window.DXMobile = (() => {
     transition=playing?{p:camera.position.clone(),q:camera.quaternion.clone(),fov:camera.fov,t:0}:null;
     cam=index;
     // Camera changes preserve the chosen touch controls.
-    cockpit.hidden=cam!==2;
+
     $("cam").textContent="Cam · "+views[cam];
     $("cam").setAttribute("aria-label","Camera: "+views[cam]+". Switch to "+views[(cam+1)%views.length]);
     invalidate();
@@ -3333,7 +2579,7 @@ window.DXMobile = (() => {
   $("reset").onclick = reset;
   // Track each finger separately. A keyboard key can hold the same action.
   const fingers=new Map(), keyboard=new Map();
-  const wheel=$("handwheel"),cockpit=$("cockpit");
+  const wheel=$("handwheel");
   let drag=null,wheelInput=0,driftPulse=0,brakeTap=0;
   function steeringMode(enabled){
     clearInputs();
@@ -3456,6 +2702,7 @@ window.DXMobile = (() => {
     if (playing && !$("hub").open && !$("panel").open) pause();
   };
   let tyre = 25, nosEmpty=false;
+  __DRIFTCONTROL__
   function drive(dt) {
     runTime += dt;
     state.hit = 0;
@@ -3472,15 +2719,19 @@ window.DXMobile = (() => {
       cap = (dxMotor.top+up.speed*2+(boost?24:0))/3.6;
     const held=dragLock(gas||boost);
     if(held){gas=boost=slide=steer=0;brake=0;v=0;turn=0}
+    const kick=driftControl.input(dt,state,v,gas,brake,slide||keys[" "],steer,held||impact.righting||impact.lock);
+    slide=!!(slide||kick||state.burnout);
+    if(state.burnout)boost=false;
     const response=(1.6-save.damping*.012)*Math.sqrt(save.sensitivity/100);
     turn=window.DXCar.steer(turn,steer,v,slide,dt*response);
     state.handbrake=!!slide;
     if(save.wheel||cam===2)$("race").style.setProperty("--steering",(-90*turn).toFixed(2)+"deg");
     const rolling=gas?0:.44+v*v*.0008;
     const power=.55+tune.power*.005+.022*up.speed;
-    if(brake)v-=dt*(v>0?dxMotor.brakes:4.5);
+    if(state.burnout)v=0;
+    else if(brake)v-=dt*(v>0?dxMotor.brakes*(kick?.24:1):4.5);
     else if(gas||boost)v+=dt*((v<0?12:thrust(dxMotor,v)*power)+(boost?5:0));
-    if(!brake)v=Math.sign(v)*max(0,abs(v)-dt*(rolling+(slide?4:0)));
+    if(!brake)v=Math.sign(v)*max(0,abs(v)-dt*(rolling+(slide?(kick?(gas?.25:1.2):4):0)));
     v=clamp(v,-10,max(cap,v-dt*7));
     let a = Math.atan2(z, x),
       center = laneAt(a,Math.hypot(x,z)),
@@ -3493,7 +2744,8 @@ window.DXMobile = (() => {
         : 0;
     if(M.tokyo&&!D.mode&&!dragRun&&tune.assist&&v>2&&!slide&&abs(steer)<.03&&
        abs(turn)<.08&&!impact.lock&&!impact.righting)assist=eastAssist();
-    const yawRate=(turn*dxMotor.turn*(slide?1.95:1.38)+assist)*clamp(v/10,-1,1);
+    const spin=driftControl.pivot(dt,state,turn,yaw,axles[0]?.steer.position);
+    const yawRate=state.burnout?spin:(turn*dxMotor.turn*(slide?1.95:1.38)+assist)*clamp(v/10,-1,1);
     yaw += dt*yawRate;
     let grip = 1;
     if (tune.sim) {
@@ -3506,16 +2758,19 @@ window.DXMobile = (() => {
       if (tyre > 100) grip = 1 - (tyre - 100) * 0.008;
     }
     grip*=dxMotor.grip;if(winter)grip*=.79;
+    const normalGrip=6+tune.grip*.055,slideGrip=1.75+tune.grip*.011;
+    const lateral=driftControl.loose>.001?normalGrip+(slideGrip-normalGrip)*driftControl.loose:(slide?slideGrip:normalGrip);
+    if(state.burnout)heading=yaw;
     heading +=
       (yaw - heading) *
       min(
         1,
-        dt * (slide ? 1.75 + tune.grip * 0.011 : 6 + tune.grip * 0.055) * grip,
+        dt * lateral * grip,
       );
     let slip = abs(yaw - heading);
     advanceOpponents(dt);
     const passes=moveTraffic(dt);
-    if(dt>0)moveBody(dt);
+    if(dt>0)moveBody(dt,driftControl.dx,driftControl.dz);
     if(!state.contact)challenge.near(passes);
     car.position.set(x,state.elevation,z);
     car.rotation.set(0,yaw,0,"YXZ");slope(car,yaw);
@@ -3527,33 +2782,32 @@ window.DXMobile = (() => {
     state.v = v;
     state.yaw = yaw;
     state.heading = heading;
-    state.drift = !state.hit && slip > 0.21 && v > 7;
-    state.brake = !!brake && v > 1;
+    state.drift = !state.hit && (state.burnout || (slip > 0.21 && v > 7));
+    state.slip=slip;
+    state.brake = !!brake || !!keys[" "];
     state.gas = !!gas;
     state.throttle+=(gas-state.throttle)*(1-Math.exp(-dt*(gas?14:10)));
     state.boost = boost;
     // Tilt the sprung body around the roll axis, keeping wheels on the road.
-    suspension(dt,yawRate*v,gas,boost,brake,v);
+    suspension(dt,yawRate*(state.burnout?5:v),gas,boost,brake,v,state);
     wetFrame(dt);
     state.engine=window.DXAudio.engine(v,state.throttle,state.handbrake);
+    if(state.burnout)state.engine.rpm=Math.round(dxMotor.limit*(.78+.045*sin(runTime*19)));
     window.DXCar.feedback(state,v<-.1?0:state.engine.gear);
-    rollCar(turn,!!brake || !!slide || state.drift,v*dt,dt);
+    rollCar(turn,state.brake,v*dt,dt,state);
     window.DXPlay.step(dt, x, z, state.drift, boost);
     window.DXPlay.hud();
-    state.slip=slip;
+    state.tyreSurface=(winter||onVillageRoute(x,z)&&x< -346&&abs(z-villageZ)<7)?2:tyreSurface(state);
     state.driftBonus=1+.15*up.drift;
     const backwards=rear||(v<-.45&&brake&&!state.contact);
     const look=window.DXCar.follow(state,dt)+(backwards?pi:0);
     const pull=window.DXCar.inertia(state,dt);
     const driver=cam===2&&!backwards;
-    cockpit.hidden=!driver;
-    // Clip the body in the driver's sightline without hiding the car or its lights.
+
+
     camera.near=.055;
     if(driver){
-      const sx=sin(yaw),cz=cos(yaw);
-      const eyeX=x-.34*cz,eyeZ=z+.34*sx;
-      camera.position.set(eyeX,state.elevation+1.17,eyeZ);
-      camera.lookAt(eyeX-12*sx,surfaceY(eyeX-12*sx,eyeZ-12*cz,state.elevation,4)+.64,eyeZ-12*cz);
+      eyeView();
     }else if(cam===1&&!backwards){
       const sx=sin(yaw),cz=cos(yaw);
       camera.position.set(x-sx*2.54,state.elevation+.61,z-cz*2.54);
@@ -3565,15 +2819,15 @@ window.DXMobile = (() => {
       camera.position.set(cx,1.94+surfaceY(cx,cz,state.elevation,3.5),cz);
       camera.lookAt(
         x - sin(look) * 3,
-        (innerHeight < 500 && camera.aspect > 1.5 ? .75 : 1.54)+surfaceY(x-sin(look)*3,z-cos(look)*3,state.elevation,1.5),
+        (typeof M!=="undefined"&&M.cityStart?.49:innerHeight < 500 && camera.aspect > 1.5 ? .75 : 1.54)+surfaceY(x-sin(look)*3,z-cos(look)*3,state.elevation,1.5),
         z - cos(look) * 3,
       );
     }
     disc.lookAt(camera.position);
-    camera.fov = (driver?60:cam===1?58:43) + window.DXCar.fov(state, fx.speed,dt)*.5;
+    camera.fov = (driver?77:cam===1?58:43) + window.DXCar.fov(state, fx.speed,dt)*.5;
     camera.updateProjectionMatrix();
     reels.live(dt);
-    blendView(dt);updateCabin(driver);camera.updateProjectionMatrix();netFrame(dt);dragTick(dt);
+    blendView(dt);updateCabin(driver,dt);camera.updateProjectionMatrix();netFrame(dt);dragTick(dt);
     window.DXAudio.update(dt, state, cam, !!gas, !!fx.rain);
     window.DXUI.tacho(state, tune.sim ? tyre : null,dt);
   }
@@ -3600,7 +2854,7 @@ __CINEMA__
       window.DXAudio.hush();
       return;
     }
-    if (window.DXUI.photo.on) return window.DXUI.photo.frame();
+    if (window.DXUI.photo.on){updateCabin(false);return window.DXUI.photo.frame()}
     if (!playing) {
       if(DXMobile.touch&&save.q<2&&t-lastGarageTick<32)return;
       lastGarageTick=t;
@@ -3632,7 +2886,7 @@ __CINEMA__
         drive(0);
       } else drive(dt);
       const activeDt=grid&&grid.clock<0?0:dt;
-      updateWeather(activeDt);
+
       if(activeDt){
         if(!state.contact)challenge.score(activeDt,state.slip,state.driftBonus);
         challenge.replay(activeDt);
@@ -3658,9 +2912,8 @@ __CINEMA__
   if (gpu){
     $("view").addEventListener("webglcontextlost",e=>{e.preventDefault();dxBoot.fail()});
     renderer.debug.onShaderError=(gl,p,vs,fs)=>{console.error(gl.getProgramInfoLog(p),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs));dxBoot.fail()};
-    if(expanded)installCity();
-    if(network)installPass();
     await loadAutumn();
+    buildOriginalCircuit();
     graphics();
   }
   await dxBoot.step(4,"Loading "+activeCar.title+" and HDR sky…");
@@ -3669,11 +2922,11 @@ __CINEMA__
     await dxBoot.step(5,"Loading "+(M.tokyo?"Tokyo":"Hongcity")+"…");
     await loadDistrict();
   }
-  buildVerges();protectRoads();
-  if(M.cityStart)buildPark();
+  buildTerrain();buildVerges();protectRoads();
+  if(M.cityStart){buildPark();await buildVillage()}
   await dxBoot.step(5,"Preparing scenery…");
-  await buildMaha();
-  initCabin();bindRoom();bindDrag();
+  await buildMaha();buildDriveAutumn();
+  await initCabin();bindRoom();bindDrag();
   await dxBoot.step(5,"Preparing cockpit…");
   const ui = window.DXUI.garage({
     sun,
@@ -3704,7 +2957,7 @@ __CINEMA__
 
   menu();
   resize();
-  race(false);
+  race(false);orbitResume=performance.now()+6200;
   if(window.DXPhoto?.pairLaptop){
     $('pairDX').hidden=false;
     $('pairDX').onclick=()=>window.DXPhoto.pairLaptop();

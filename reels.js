@@ -9,9 +9,16 @@ const reels = (() => {
     #dxFilm button,#dxFilm select {padding:0 10px;height:35px;min-width:36px;border-radius:18px;
       background:#0b101bd9;border:1px solid #ffffff38;color:#eef4ff;font:600 12px system-ui;
       touch-action:none;white-space:nowrap}
-    #dxFilm select{max-width:105px}
+    #dxFilm select{max-width:115px}
+    body.dxSpecial #dxFilm{width:max-content}
+    body.dxClean #dxFilm{width:auto}
+    body.dxClean #tags{visibility:hidden}
     #dxFilm{max-width:96vw;justify-content:center;flex-wrap:wrap}
     #dxFilm [hidden]{display:none!important}
+    #dxFilm label{display:flex;align-items:center;color:white;background:#0b101bd9;
+      font:600 11px system-ui;border-radius:20px;padding:4px 9px;gap:3px}
+    #dxFilm input{width:78px;accent-color:#9be0ff;touch-action:none}
+    #dxFilm button[aria-pressed=true]{background:#17425a;color:#c7ecff}
     #dxFilm svg{vertical-align:middle}
     body.dxClean #race,body.dxClean #nameplate,body.dxReplay #race{opacity:0!important}
     body.dxReplay #race,body.dxClean #race button:not([data-k]):not(#handwheel),
@@ -35,28 +42,61 @@ const reels = (() => {
     <button id="dxEye" aria-label="Toggle HUD (H)"><svg width="19" height="18" viewBox="0 0 24 24"
       fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/>
       <circle cx="12" cy="12" r="3.4"/></svg></button>
-    <button id="dxDrone" title="Aerial camera (V)">Drone</button>
+    <button id="dxWindow" title="Side windows (V)" aria-label="Lower windows" aria-pressed="false"><svg width="19" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 19V9l7-5h12v15zM12 7v9m-4-4 4 4 4-4"/></svg></button>
+    <button id="dxDrone" title="Aerial camera (J)">Drone</button>
     <button id="dxShot" hidden>Cam</button>
     <select id="dxTarget" aria-label="Tracking target" hidden></select>
     <button id="dxPlace" hidden>Reframe</button>
     <button id="dxLock" hidden>Lock</button>
+    <button id="dxTrack" hidden>Target lock</button>
+    <select id="dxScenery" hidden aria-label="Drone locations"><option value="">Scenery</option></select>
+    <label id="dxLens" hidden><input id="dxFov" aria-label="Drone FOV" type="range" min="35" max="65" value="48"><span id="dxDeg">48°</span></label>
     <button id="dxPlay">Replay</button>
     <button id="dxRate" hidden>1×</button>`;
   body.append(pad,bar);
   const eye=$('dxEye'),shot=$('dxShot'),focus=$('dxTarget'),place=$('dxPlace'),
     lock=$('dxLock'),play=$('dxPlay'),rate=$('dxRate');
-  // 450 intervals and both endpoints, 11 floats per sample (~19.4 KiB).
-  const Hz=30,N=451,stride=11,buf=new Float32Array(N*stride);
+  // 450 intervals and both endpoints, 15 floats per sample (~26.4 KiB).
+  const Hz=30,N=451,stride=15,buf=new Float32Array(N*stride);
   const prevP=new T.Vector3(),prevQ=new T.Quaternion(),q=new T.Quaternion(),
     a=new T.Vector3(),b=new T.Vector3(),tmp=new T.Vector3(),aim=new T.Vector3(),
     tripod=new T.Vector3(),fly=new T.Vector3(),rot=new T.Euler(0,0,0,'YXZ');
   let count=0,head=0,frac=0,lastV=0,lastTurn=0,lastFlags=0,elapsed=0,slow=false,
     saved=null,locked=false,anchored=false,target='',nextList=0;
+  const velocity=new T.Vector3(),lookDelta=new T.Vector2(),locations=$('dxScenery');
+  let stationaryTrack=false,lens=48,oldFar=0;
+  $('dxFov').oninput=e=>{lens=+e.target.value;$('dxDeg').textContent=lens+'°'};
+  $('dxFov').onchange=e=>e.target.blur();
+  $('dxWindow').onclick=e=>{
+    windowDown=!windowDown;e.currentTarget.setAttribute('aria-pressed',windowDown);
+    e.currentTarget.setAttribute('aria-label',windowDown?'Raise windows':'Lower windows');
+  };
+  $('dxTrack').onclick=()=>{
+    stationaryTrack=!stationaryTrack;
+    follow=stationaryTrack?(follow||'self'):'';
+    locked=stationaryTrack;aim.copy(fly);nextList=0;release();clearInputs();refresh();
+  };
+  sceneryViews.forEach((v,i)=>locations.add(new Option(v.label,i)));
+  locations.onchange=()=>{
+    const view=sceneryViews[locations.value];locations.value='';locations.blur();
+    if(!view?.count)return;
+    follow='';locked=false;stationaryTrack=false;release();clearInputs();refresh();
+    const {u,w,width,h,id,yaw}=view;
+    if(!oldFar)oldFar=camera.far;
+    camera.far=Math.max(camera.far,Math.min(580,width*2.1));
+    const d=width*[.83,.59,.68,1.35,.89,.64][id];
+    const a=id===5?yaw:id===4?yaw+1.35:id===0?1.48:id===2?2.7:0;
+    aim.set(u,h+(id===2?width*.071:0),w);
+    fly.set(u+d*Math.sin(a),h+d*[.72,1.03,.46,.08,.43,.25][id],w+d*Math.cos(a));
+    rot.setFromRotationMatrix(new T.Matrix4().lookAt(fly,aim,camera.up),'YXZ');rot.z=0;
+    transition=null;
+  };
   const held=new Set(),touch=new Map();
   function push(p,r,steer,speed,flags){
     const j=head*stride;
     p.toArray(buf,j);r.toArray(buf,j+3);
     buf[j+7]=steer;buf[j+8]=speed;buf[j+9]=flags&1;buf[j+10]=(flags>>1)&1;
+    buf[j+11]=state.tyreSurface||0;buf[j+12]=state.slip||0;buf[j+13]=+!!state.boost;buf[j+14]=+!!state.burnout;
     head=(head+1)%N;count=Math.min(count+1,N);
   }
   function record(dt){
@@ -83,21 +123,26 @@ const reels = (() => {
     body.classList.toggle('dxSpecial',road||drone);
     body.classList.toggle('dxReplay',!!saved);
     $('dxDrone').hidden=drone;
+    $('dxTrack').hidden=locations.hidden=$('dxLens').hidden=!drone;
+    $('dxTrack').textContent=stationaryTrack?'Untrack':'Target lock';
+    $('dxWindow').hidden=false;
+    
     shot.hidden=!saved&&!drone;
     shot.textContent=views[cam];
-    lock.hidden=!drone;lock.textContent=locked?'Unlock':'Lock';
+    lock.hidden=!drone;lock.textContent=locked?'Free fly':'Hold';
     place.hidden=!road;focus.hidden=!drone&&(!road||!!saved||!peers.size);
     rate.hidden=!saved;rate.textContent=slow?'0.5×':'1×';
     play.textContent=saved?'Exit':'Replay';
   }
   function clean(on){body.classList.toggle('dxClean',on)}
   eye.onclick=()=>clean(!body.classList.contains('dxClean'));
-  function release(){held.clear();touch.clear()}
+  function release(){held.clear();touch.clear();velocity.setScalar(0);lookDelta.setScalar(0)}
   let follow='',orbit=0;
   const rail=new T.Vector3(),anchor=new T.Vector3();
   $('dxDrone').onclick=()=>{if(playing&&!reveal)change(cam===4?0:4)};
   function change(i){
-    follow='';
+    if(oldFar){camera.far=oldFar;oldFar=0;camera.updateProjectionMatrix()}
+    follow='';stationaryTrack=false;
     release();locked=false;anchored=false;nextList=0;
     if(cam===4||i===4)clearInputs();
     if(i===4){
@@ -111,11 +156,11 @@ const reels = (() => {
   $('cam').onclick=shot.onclick=()=>{
     if(playing&&!reveal)change(saved?(cam===0?3:cam===3?4:0):(cam+1)%5);
   };
-  lock.onclick=()=>{locked=!locked;follow='';nextList=0;release();clearInputs();refresh()};
+  lock.onclick=()=>{stationaryTrack=false;locked=!locked;follow='';nextList=0;release();clearInputs();refresh()};
   place.onclick=()=>{anchored=false};
   focus.onchange=()=>{
     if(cam===4){
-      follow=focus.value;locked=!!follow;release();clearInputs();refresh();orbit=0;
+      follow=focus.value;if(!follow)stationaryTrack=false;locked=!!follow;release();clearInputs();refresh();orbit=0;
     }else{target=focus.value;anchored=false}
     focus.blur();
   };
@@ -127,12 +172,17 @@ const reels = (() => {
   function droneSubjects(){
     const now=performance.now();if(now<nextList||document.activeElement===focus)return;
     nextList=now+500;
+    if(document.activeElement!==locations)sceneryViews.forEach((view,i)=>{
+      const opt=locations.options[i+1],label=view.label+(view.count?' ×'+view.count:view.missing?' missing':' …');
+      if(opt.text!==label)opt.text=label;
+      opt.disabled=!view.count;
+    });
     const list=[['','Free fly'],['self','My car']];
     if(!saved){
       for(const [id,p] of peers)list.push([id,p.tag.textContent]);
       traffic.forEach((b,i)=>{if(b.obj.visible||follow==='ai:'+i)list.push(['ai:'+i,'AI '+(i+1)])});
     }
-    if(follow&&!subject(follow)){follow='';locked=false;refresh()}
+    if(follow&&!subject(follow)){stationaryTrack=false;follow='';locked=false;refresh()}
     if(focus.length!==list.length||list.some(([id],i)=>focus.options[i].value!==id))
       focus.replaceChildren(...list.map(([id,label])=>new Option(label,id)));
     focus.value=follow;
@@ -157,7 +207,8 @@ const reels = (() => {
     if(!playing||reveal||window.DXUI.photo.on||document.querySelector('dialog[open]')||
        e.altKey||e.ctrlKey||e.metaKey||e.target.matches?.('input,textarea,select'))return;
     const key=e.code;
-    if(key==='KeyV'){if(!e.repeat)$('dxDrone').click()}
+    if(key==='KeyV'){if(!e.repeat)$('dxWindow').click()}
+    else if(key==='KeyJ'){if(!e.repeat)change(cam===4?0:4)}
     else if(key==='KeyH'){if(!e.repeat)eye.click()}
     else if(key==='KeyC'){if(!e.repeat)shot.click()}
     else if(cam===4&&key==='KeyL'){if(!e.repeat)lock.click()}
@@ -176,7 +227,7 @@ const reels = (() => {
     const u=e.clientX-t.x,w=e.clientY-t.y;
     if(t.move||t.up){t.u=clamp(u/55,-1,1);t.w=clamp(-w/55,-1,1)}
     else{
-      rot.y-=u*.004;rot.x=clamp(rot.x-w*.004,-1.53,1.53);
+      lookDelta.x-=u*.004;lookDelta.y-=w*.004;
       t.x=e.clientX;t.y=e.clientY;
     }
   };
@@ -204,8 +255,10 @@ const reels = (() => {
         orbit+=dt*.23;
         anchor.copy(tracked.position);anchor.y+=.8;
         rail.set(12*Math.sin(orbit),6.4,12*Math.cos(orbit)).applyQuaternion(tracked.quaternion).add(anchor);
-        if(fly.distanceToSquared(rail)>6400)fly.copy(rail);
-        else fly.lerp(rail,1-Math.exp(-dt*4.6));
+        if(!stationaryTrack){
+          if(fly.distanceToSquared(rail)>6400)fly.copy(rail);
+          else fly.lerp(rail,1-Math.exp(-dt*4.6));
+        }
         aim.lerp(anchor,1-Math.exp(-dt*13));
         if(aim.distanceToSquared(anchor)>900)aim.copy(anchor);
         rot.setFromRotationMatrix(new T.Matrix4().lookAt(fly,aim,camera.up),'YXZ');rot.z=0;
@@ -215,11 +268,15 @@ const reels = (() => {
         for(const t of touch.values()){
           if(t.move){side+=t.u;forward+=t.w}else if(t.up)rise+=t.w;
         }
-        const m=dt*(held.has('ShiftLeft')?34:11)/Math.max(1,Math.hypot(side,forward,rise));
-        fly.x+=m*(side*Math.cos(rot.y)-forward*Math.sin(rot.y));
-        fly.z-=m*(side*Math.sin(rot.y)+forward*Math.cos(rot.y));fly.y+=m*rise;
+        const damping=1-Math.exp(-dt*16);
+        rot.y+=lookDelta.x*damping;rot.x=clamp(rot.x+lookDelta.y*damping,-1.53,1.53);
+        lookDelta.multiplyScalar(1-damping);
+        const m=(held.has('ShiftLeft')?34:11)/Math.max(1,Math.hypot(side,forward,rise));
+        tmp.set(side*cos(rot.y)-forward*sin(rot.y),rise,-side*sin(rot.y)-forward*cos(rot.y));
+        velocity.lerp(tmp.multiplyScalar(m),1-Math.exp(-dt*7));
+        fly.addScaledVector(velocity,dt);
       }
-      camera.position.copy(fly);camera.quaternion.setFromEuler(rot);camera.fov=48;
+      camera.position.copy(fly);camera.quaternion.setFromEuler(rot);camera.fov=lens;
     }else if(saved){
       tmp.set(0,0,1).applyQuaternion(car.quaternion);tmp.y=0;tmp.normalize();
       camera.position.copy(car.position).addScaledVector(tmp,7.5);camera.position.y+=1.95;
@@ -237,7 +294,7 @@ const reels = (() => {
       camera:camera.position.clone(),rotation:camera.quaternion.clone(),fov:camera.fov,
       wheels:axles.map(w=>[w.steer.rotation.y,w.spin.rotation.x]),district:district?.visible};
     clearInputs();window.DXAudio.hush();gfx?.reset();
-    elapsed=0;slow=false;updateCabin(false);cockpit.hidden=true;
+    elapsed=0;slow=false;updateCabin(false);
     change(0);transition=null;
   }
   function stop(){
@@ -263,9 +320,10 @@ const reels = (() => {
     state.yaw=state.heading=car.rotation.y;
     state.v=buf[j+8]+(buf[k+8]-buf[j+8])*f;
     state.brake=!!buf[u+9];state.drift=!!buf[u+10];
-    state.gas=state.hit=state.boost=state.handbrake=false;
+    state.gas=state.hit=state.handbrake=false;
+    state.tyreSurface=buf[u+11];state.slip=buf[u+12];state.boost=!!buf[u+13];state.burnout=!!buf[u+14];
     if(district)district.visible=!!M.cityStart&&state.z> -2520&&state.z< -24&&(M.tokyo||Math.abs(state.x)<1280);
-    rollCar(buf[j+7]+(buf[k+7]-buf[j+7])*f,state.brake,state.v*step,step);
+    rollCar(buf[j+7]+(buf[k+7]-buf[j+7])*f,state.brake,state.v*step,step,state);
     cameraStep(dt);blendView(dt);camera.updateProjectionMatrix();
     draw(step);
     elapsed+=step;
@@ -273,6 +331,7 @@ const reels = (() => {
     return true;
   }
   function resetFilm(){
+    if(oldFar){camera.far=oldFar;oldFar=0;camera.updateProjectionMatrix()}
     stop();release();clean(false);head=count=frac=0;target='';anchored=false;
     if(cam>2)change(0);
     refresh();
