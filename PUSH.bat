@@ -119,6 +119,7 @@ tests/performance.cjs
 tests/roads.cjs
 tests/highlands.cjs
 tests/village.cjs
+tests/startup.cjs
 tests/wetDrive.cjs
 textures/asphalt_color.jpg
 textures/asphalt_normal.jpg

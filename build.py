@@ -11,7 +11,9 @@ for directory in ('models','textures','maps','hdri','draco'):
     for f in sorted((p/directory).glob('*')):
         if f.is_file():
             h.update(f.name.encode())
-            h.update(f.read_bytes())
+            with f.open('rb') as asset:
+                for chunk in iter(lambda:asset.read(262144),b''):
+                    h.update(chunk)
 version=h.hexdigest()[:16]
 (p/'version.json').write_text(json.dumps({'id':version}),encoding='utf-8')
 (p/'sw.js').write_text(re.sub("cacheName=prefix\\+'[^']+'","cacheName=prefix+'maha-"+version+"'",read('sw.js')),encoding='utf-8')

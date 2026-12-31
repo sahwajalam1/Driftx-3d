@@ -1,7 +1,7 @@
 // Internal quality values retain the old saved-game numbering.
 let pressure=0,healthy=0,slowWindows=0;
 function tunePhone(fps){
-  if(!isMobile||!save.adapt)return;
+  if(!(isMobile?save.adapt:save.desktopAdapt))return;
   healthy=fps>=57?healthy+1:0;
   slowWindows=fps<49?slowWindows+1:0;
   const before=pressure;

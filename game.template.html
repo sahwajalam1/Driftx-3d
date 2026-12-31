@@ -1924,10 +1924,15 @@ window.DXMobile = (() => {
     white = flat(0xf8ffff),
     red = flat(0xff163b),
     metal = mat(0x9199ad);
-  const save={q:0,best:0,tune:{power:90,grip:81,assist:true,color:'stock'}};
+  const defaultsDX={power:90,grip:81,assist:true,color:'stock'};
+  const save={q:0,best:0,tune:{...defaultsDX}};
   try{Object.assign(save,JSON.parse(localStorage.dxBMW))}catch{}
   if(save.q===3)save.q=2; if(dxBoot.lite)save.q=1;
-  const tune=save.tune;
+  if(![0,1,2].includes(save.q))save.q=1;
+  const tune=save.tune={...defaultsDX,...save.tune};
+  for(const key of ['power','grip'])if(!Number.isFinite(+tune[key]))tune[key]=defaultsDX[key];
+  if(tune.up&&typeof tune.up!=='object')delete tune.up;
+  if(tune.up)for(const key of ['speed','drift'])if(!Number.isFinite(+tune.up[key]))tune.up[key]=0;
   if(!save.autumn190){save.autumn190=true;tune.color='#ffffff';try{localStorage.dxStudio=4}catch{}}
   function persist(){try{localStorage.dxBMW=JSON.stringify(save)}catch{}}
   let tab=0,angle=2.43,playing=false,low=false,keys={},cam=0;
@@ -2092,7 +2097,7 @@ window.DXMobile = (() => {
     low = save.q===1||phone;
     const tier=low||dxBoot.lite?0:save.q===2?2:1;
     const density=Math.min(window.devicePixelRatio||1,1.5);
-    const ratio=isMobile?Math.min(window.devicePixelRatio||1,[.84,.72,.9][save.q]-pressure*.06):Math.min(density,low?1:save.q===0?1.25:1.5);
+    const ratio=isMobile?Math.min(window.devicePixelRatio||1,[.84,.72,.9][save.q]-pressure*.06):Math.min(density,low?1:save.q===0?1.25:1.5)*(1-pressure*.12);
     const width=$("view").clientWidth||innerWidth,height=$("view").clientHeight||innerHeight;
     renderer.setPixelRatio(ratio);
     renderer.setSize(width,height,false);
@@ -2114,8 +2119,7 @@ window.DXMobile = (() => {
   }
   const graphicsCard=$("gfxChoice");
   $("quality").onclick=()=>{
-    $("gfxAdaptRow").hidden=!isMobile;
-    $("gfxAdapt").checked=save.adapt;
+    $("gfxAdapt").checked=isMobile?save.adapt:!!save.desktopAdapt;
     for(const b of graphicsCard.querySelectorAll("[data-level]")){
       b.setAttribute("aria-pressed",String(+b.dataset.level===save.q));
       b.onclick=()=>{save.q=+b.dataset.level;pressure=healthy=slowWindows=0;resize();persist();graphicsCard.close()};
@@ -2123,7 +2127,7 @@ window.DXMobile = (() => {
     graphicsCard.showModal();
   };
   graphicsCard.onclick=e=>{if(e.target===graphicsCard)graphicsCard.close()};
-  $("gfxAdapt").onchange=e=>{save.adapt=e.target.checked;pressure=healthy=slowWindows=0;resize();persist()};
+  $("gfxAdapt").onchange=e=>{save[isMobile?"adapt":"desktopAdapt"]=e.target.checked;pressure=healthy=slowWindows=0;resize();persist()};
   let x, z, v, yaw, heading, turn, points, combo, delay, trail, runTime;
   __TRAFFIC-MODELS__
   __DRIVERS__
