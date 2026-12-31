@@ -64,3 +64,9 @@ Use self-contained, Y-up static models. Keep each below 110,000,000 bytes for An
 ## Checks
 
 Run python build.py, npm ci, then node tests/contact.cjs, node tests/decks.cjs, node tests/roads.cjs and node tests/online.cjs. Other JS checks are under tests/. Run python tests/link.py to check delivery over loopback with a temporary pairing key. These tests do not measure real phone frame rates.
+
+## Startup and adaptive graphics
+
+START.bat and MOBILE.bat probe py -3, python and python3 for a working Python 3.10+ interpreter. Keep both launchers together. On desktop, open the quality panel and enable Adaptive performance to allow render resolution to drop by up to 24% per dimension during slow driving. Desktop starts with this option off. Mobile retains its own preference. The selected preset stays unchanged.
+
+The PWA saves the default Jesko during installation. Extra scenery and the Supra are best effort when storage or network access is limited. After editing sources, run python build.py for the web game and python offline.py for a fresh standalone export. Run node tests/startup.cjs from the project root to check adaptive quality and offline cache behavior.
