@@ -14,8 +14,10 @@ for(const isMobile of [true,false]){
   const s={x:0,z:0,v:0,yaw:0,heading:0,tyreSurface:0,engine:{gear:1,rpm:2400}};
   const dt=1/60;
   ctrl.reset(s);
+  ctrl.input(dt,s,0,true,true,false,1,false);assert(!s.burnout);
+  assert(!ctrl.input(dt,s,18,true,true,false,1,false));
   for(let t=0;t<790;t++){
-    ctrl.input(dt,s,0,true,true,false,1,false);
+    ctrl.input(dt,s,0,true,false,true,1,false);
     s.yaw+=dt*ctrl.pivot(dt,s,1,s.yaw);
     s.x+=ctrl.dx;s.z+=ctrl.dz;
     fx.update(dt,s);

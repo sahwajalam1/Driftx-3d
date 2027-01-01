@@ -6,8 +6,8 @@ const driftControl={
   },
   input(dt,s,speed,gas,brake,hand,steer,locked){
     if(locked){this.reset(s);return false}
-    const foot=brake||hand;
-    s.burnout=!!(gas&&foot&&Math.abs(speed)<4);
+    const foot=!!hand;
+    s.burnout=!!(gas&&foot&&Math.abs(speed)<.45);
     if(s.burnout||speed<=6)this.hold=0;
     else if(foot&&Math.abs(steer)>.16)this.hold=.48;
     else this.hold=Math.max(0,this.hold-dt);
@@ -33,6 +33,7 @@ const driftControl={
 
 // A drone may be in a different climate than the car.
 function frozenTyres(s){
+  if(M.v5)return v5Surface(s.x,s.z,s.elevation)==="snow";
   if(cam<3)return zoneIndex===2||zoneIndex===3;
   if(!maha||!loopPoints.length||s.x>=-830)return false;
   let best=Infinity,id=0;

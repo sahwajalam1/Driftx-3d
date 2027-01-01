@@ -40,6 +40,7 @@ function deckRay(x,z,y,limit=.48){
   return best;
 }
 function surfaceY(x,z,y=0,range=.55){
+  if(typeof M!=="undefined"&&M.v5)return v5Height(x,z,y,range);
   if(typeof maha!=="undefined"&&maha&&x< -850&&z< -1700)return passHeight(x,z);
   if(ridge)return DXPlay.altitude(Math.atan2(z,x));
   if(z>-455||!hasDistrict)return 0;
@@ -47,7 +48,7 @@ function surfaceY(x,z,y=0,range=.55){
   return Number.isFinite(h)?h:abs(y)>.52?y:0;
 }
 function slope(obj,yaw){
-  if(!ridge&&(!hasDistrict||obj.position.z>-455))return;
+  if(!(typeof M!=="undefined"&&M.v5)&&!ridge&&(!hasDistrict||obj.position.z>-455))return;
   const {x,z,y}=obj.position,s=sin(yaw),c=cos(yaw);
   const wheel=(u,w)=>surfaceY(x+u*c+w*s,z-u*s+w*c,y,1.05);
   const fl=wheel(-.81,-1.42),fr=wheel(.81,-1.42),rl=wheel(-.81,1.42),rr=wheel(.81,1.42);
@@ -62,6 +63,7 @@ function atStreetExit(u,w){
   return (w> -658&&abs(u-92)<40)||(abs(w+620)<19)||(abs(u-145)<11&&abs(w+717)<20);
 }
 function followDeck(){
+  if(typeof M!=="undefined"&&M.v5)return v5FollowDeck();
   if(!hasDistrict||z>-455){state.elevation=surfaceY(x,z);state.onStreet=false;return}
   if(typeof maha!=="undefined"&&maha&&(x< -460||z< -1730)){
     state.onStreet=false;state.elevation=passHeight(x,z);state.supportX=x;state.supportZ=z;return;
@@ -99,6 +101,7 @@ function followDeck(){
   }
 }
 function cityWalls(){
+  if(typeof M!=="undefined"&&M.v5)return v5Contacts();
   if(!hasDistrict||z>-455)return;
   if(typeof M!=='undefined'&&M.tokyo&&z< -2328&&abs(x+810)<10)return;
   const faces=facades.get(cellKey(x,z));

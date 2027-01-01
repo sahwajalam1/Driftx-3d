@@ -101,10 +101,10 @@ const reels = (() => {
   }
   function record(dt){
     if(dt<=0)return;
-    const p=car.position,r=car.quaternion;
+    const p=car.position,r=car.quaternion,steer=(state.steeringAngle||0)/.32;
     const flags=Number(!!(state.brake||state.handbrake))|(Number(!!state.drift)<<1);
     if(count&&p.distanceToSquared(prevP)>400)count=head=frac=0;
-    if(!count)push(p,r,turn,v,flags);
+    if(!count)push(p,r,steer,v,flags);
     else{
       const step=dt*Hz;
       frac+=step;
@@ -112,10 +112,10 @@ const reels = (() => {
         frac--;
         const f=1-frac/step;
         tmp.lerpVectors(prevP,p,f);q.slerpQuaternions(prevQ,r,f);
-        push(tmp,q,lastTurn+(turn-lastTurn)*f,lastV+(v-lastV)*f,f<.5?lastFlags:flags);
+        push(tmp,q,lastTurn+(steer-lastTurn)*f,lastV+(v-lastV)*f,f<.5?lastFlags:flags);
       }
     }
-    prevP.copy(p);prevQ.copy(r);lastTurn=turn;lastV=v;lastFlags=flags;
+    prevP.copy(p);prevQ.copy(r);lastTurn=steer;lastV=v;lastFlags=flags;
   }
   function refresh(){
     const road=cam===3,drone=cam===4;
@@ -292,7 +292,7 @@ const reels = (() => {
     }
     saved={p:car.position.clone(),q:car.quaternion.clone(),state:{...state},mode:cam,
       camera:camera.position.clone(),rotation:camera.quaternion.clone(),fov:camera.fov,
-      wheels:axles.map(w=>[w.steer.rotation.y,w.spin.rotation.x]),district:district?.visible};
+      wheels:axles.map(w=>[w.steer.rotation.y,w.spin.rotation.x,w.steer.position.y]),district:district?.visible};
     clearInputs();window.DXAudio.hush();gfx?.reset();
     elapsed=0;slow=false;updateCabin(false);
     change(0);transition=null;
@@ -304,7 +304,7 @@ const reels = (() => {
     if(district)district.visible=s.district;
     camera.position.copy(s.camera);camera.quaternion.copy(s.rotation);camera.fov=s.fov;
     camera.updateProjectionMatrix();gfx?.reset();rollCar(turn,state.brake,0,0);
-    axles.forEach((w,i)=>{w.steer.rotation.y=s.wheels[i][0];w.spin.rotation.x=s.wheels[i][1]});
+    axles.forEach((w,i)=>{w.steer.rotation.y=s.wheels[i][0];w.spin.rotation.x=s.wheels[i][1];w.steer.position.y=s.wheels[i][2]});
     change(s.mode);transition=null;updateCabin(cam===2);
   }
   play.onclick=()=>saved?stop():start();

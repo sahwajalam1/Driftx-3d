@@ -84,7 +84,7 @@ function resolveContact(b,bx=0,bz=0,moving=false){
     if(glide){
       const tangent=Math.atan2(-dx,-dz)+(v<0?Math.PI:0);
       const delta=Math.atan2(Math.sin(tangent-heading),Math.cos(tangent-heading));
-      heading+=delta*.72;yaw+=delta*.34;
+      heading+=delta*.72;
       v=Math.sign(v||1)*Math.hypot(dx,dz)*.995;
       f.vx=dx+Math.sin(heading)*v;f.vz=dz+Math.cos(heading)*v;
       f.spin*=.35;
@@ -103,6 +103,8 @@ function resolveContact(b,bx=0,bz=0,moving=false){
 }
 // Substep both moving bodies together, including at the 100 ms frame cap.
 function moveBody(dt,pivotX=0,pivotZ=0){
+  const stepControl=typeof pivotX==="function"?pivotX:null;
+  if(stepControl)pivotX=pivotZ=0;
   if(!dt)return;
   const moving=grid?traffic.concat(grid.bots):traffic;
   if(!impact.righting&&impact.roll===0&&Math.cos(car.rotation.z)*Math.cos(car.rotation.x)<0){
@@ -111,8 +113,9 @@ function moveBody(dt,pivotX=0,pivotZ=0){
   const steps=Math.max(1,Math.ceil(dt*120)),h=dt/steps;
   for(let i=1;i<=steps;i++){
     impactStep(h);
-    x+=pivotX/steps+(impact.vx-Math.sin(heading)*v)*h;
-    z+=pivotZ/steps+(impact.vz-Math.cos(heading)*v)*h;
+    const pivot=stepControl?.(h);
+    x+=(pivot?.dx||0)+pivotX/steps+(impact.vx-Math.sin(heading)*v)*h;
+    z+=(pivot?.dz||0)+pivotZ/steps+(impact.vz-Math.cos(heading)*v)*h;
     followDeck();cityWalls();
     const near=walls.near(x,z);
     if(near)for(const b of near)resolveContact(b);

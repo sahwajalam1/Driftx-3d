@@ -1,0 +1,35 @@
+{
+  "format": "glb-parts-v1",
+  "bytes": 13897700,
+  "sha256": "02cc9c4f60523378d34659dba3619ec06baebab2c103a12287cb5e11acf48e02",
+  "parts": [
+    {
+      "file": "hero_mountain.part00.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "hero_mountain.part01.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "hero_mountain.part02.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "hero_mountain.part03.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "hero_mountain.part04.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "hero_mountain.part05.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "hero_mountain.part06.glb",
+      "bytes": 1314788
+    }
+  ]
+}

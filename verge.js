@@ -144,6 +144,7 @@ function fenceRows(parent,segments){
 function buildVerges(){
   avenue=new T.Group();scene.add(avenue);
   autumnShowroom();
+  if(M.v5)return;
   const count=Math.ceil(2*pi*M.r0/(isMobile?24:14)),trees=[];
   for(let i=0;i<count;i++){
     const t=i*2*pi/count,s=i%2?1:-1;

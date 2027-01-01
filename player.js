@@ -101,18 +101,18 @@ async function environment(){
   for(let i=0;i<skyPixels.length;i+=4){
     const r=decode(skyPixels[i]),g=decode(skyPixels[i+1]),b=decode(skyPixels[i+2]);
     const lum=.2126*r+.7152*g+.0722*b;
-    const weight=.31/(1+lum*.34);
-    skyPixels[i]=encode((r*.57+lum*.43)*weight*.95);
+    const weight=M.v5?.70/(1+lum*.105):.31/(1+lum*.34);
+    skyPixels[i]=encode((r*.57+lum*.43)*weight*(M.v5?1.02:.95));
     skyPixels[i+1]=encode((g*.57+lum*.43)*weight);
-    skyPixels[i+2]=encode((b*.57+lum*.43)*weight*1.06);
+    skyPixels[i+2]=encode((b*.57+lum*.43)*weight*(M.v5?.99:1.06));
   }
   const pmrem=new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
   const target=pmrem.fromEquirectangular(hdr);
   scene.environment=target.texture;
   scene.background=target.texture;
-  scene.backgroundBlurriness=.11;
-  scene.backgroundIntensity=.77;
+  scene.backgroundBlurriness=M.v5?.025:.11;
+  scene.backgroundIntensity=M.v5?.95:.77;
   pmrem.dispose();
   // Estimate horizon chromaticity from the supplied equirectangular panorama.
   const {width,height,data}=hdr.image;
@@ -349,7 +349,8 @@ function buildWheels(wheelMeshes){
     const box=a.box.isEmpty()?a.fallback:a.box;
     if(box.isEmpty())return;
     box.getCenter(a.steer.position);
-    a.radius=T.MathUtils.clamp((box.max.y-box.min.y)/2,.28,.45);
+    a.radius=T.MathUtils.clamp((box.max.y-box.min.y)/2,.22,.55);
+    a.restY=a.steer.position.y;
     for(const part of a.spin.children)part.geometry.translate(-a.steer.position.x,-a.steer.position.y,-a.steer.position.z);
     for(const part of [...a.spin.children])if(part.material.userData.caliper)a.steer.add(part);
     a.rotors=[];
@@ -369,11 +370,31 @@ function suspension(dt,lateral,gas,boost,brake,speed,s){
   bodyPivot.rotation.x+=(pitch-bodyPivot.rotation.x)*(1-Math.exp(-dt*8.5));
   bodyPivot.rotation.z+=(lean-bodyPivot.rotation.z)*(1-Math.exp(-dt*7.4));
 }
+// Match inside/outside front wheels to a common turning center.
+function wheelSteerAngle(angle,lateral,wheelbase){
+  if(Math.abs(angle)<1e-5)return 0;
+  const sign=Math.sign(angle),radius=wheelbase/Math.tan(Math.abs(angle));
+  return sign*Math.atan(wheelbase/Math.max(.3,radius+sign*lateral));
+}
+// Visual-only individual suspension travel; the chassis/deck physics remains authoritative.
+function wheelContactOffset(a,matrix,ground){
+  const {x,z}=a.steer.position,e=matrix.elements;
+  const wx=e[0]*x+e[4]*a.restY+e[8]*z+e[12];
+  const wy=e[1]*x+e[5]*a.restY+e[9]*z+e[13];
+  const wz=e[2]*x+e[6]*a.restY+e[10]*z+e[14];
+  const bottom=wy-a.radius*Math.sqrt(Math.max(0,1-e[1]*e[1]));
+  const height=ground(wx,wz,bottom,.8);
+  if(!Number.isFinite(height)||Math.abs(e[5])<.65)return 0;
+  return Math.max(-.18,Math.min(.18,(height-bottom+.006)/e[5]));
+}
+function vehicleWheelbase(){
+  const front=axles[0]?.steer.position.z,rear=axles[1]?.steer.position.z;
+  return Number.isFinite(front+rear)?Math.max(2.1,Math.min(3.3,Math.abs(rear-front))):dxMotor.wheelbase;
+}
 function rollCar(steering,braking,distance,dt=0,s){
-  const sliding=s?.drift&&!s.burnout;
-  const counter=sliding?Math.tanh(((s.yaw??0)-(s.heading??0))*2.6):0;
-  const angle=Math.max(-1,Math.min(1,sliding?.6*steering-1.06*counter:steering))*Math.PI*38/180;
-  const rear=s?.burnout?dt*24:s?.hardStop?0:sliding?distance+dt*(6+Math.min(14,(s.slip||0)*16)):distance;
+  const angle=Math.max(-.65,Math.min(.65,steering*.32));
+  const wheelbase=vehicleWheelbase();
+  if(playing&&distance!==null&&!impact.righting)car.updateMatrix();
   axles.forEach((a,i)=>{
     if(!a.radius)return;
     for(const rotor of a.rotors){
@@ -383,9 +404,15 @@ function rollCar(steering,braking,distance,dt=0,s){
       rotor.material.emissive.copy(rotor.base);
       rotor.material.emissive.r+=k;rotor.material.emissive.g+=k*.12;
     }
-    const target=i%2===0?angle:0;
+    const target=i%2===0?wheelSteerAngle(angle,a.steer.position.x,wheelbase):0;
     a.steer.rotation.y=distance===null?0:a.steer.rotation.y+(target-a.steer.rotation.y)*(1-Math.exp(-dt*24));
-    a.spin.rotation.x=distance===null?0:(a.spin.rotation.x-(i%2?rear:distance)/a.radius)%(2*Math.PI);
+    const offset=playing&&distance!==null&&!impact.righting?wheelContactOffset(a,car.matrix,surfaceY):0;
+    a.steer.position.y=distance===null?a.restY:a.steer.position.y+(a.restY+offset-a.steer.position.y)*(1-Math.exp(-dt*28));
+    // Each wheel rolls according to its real mesh radius and inner/outer arc.
+    const k=Math.tan(angle)/wheelbase,side=1+a.steer.position.x*k;
+    const arc=i%2===0?Math.hypot(side,wheelbase*k):side*(s?.handbrake?.18:1);
+    const roll=i%2&&s?.burnout?dt*24:distance*arc;
+    a.spin.rotation.x=distance===null?0:(a.spin.rotation.x-roll/a.radius)%(2*Math.PI);
   });
   tickLights(dt,braking);
 }
@@ -399,9 +426,9 @@ function garageInfo(){
   $("coins").textContent="• "+D.coins+" COINS";
   const city=M.cityStart&&DXPlay.data.mode===0;
   $("map").textContent="Map · "+(M.cityStart&&!city?"Alpine Junction":M.name);
-  $("go").textContent=city?"DRIVE CITY":"DRIVE";
-  $("cityDrive").textContent=maha?"Tokyo":"Maha";
-  $("gamemode").textContent=modes[D.mode]+" ▾";
+  $("go").textContent=M.v5?"DRIVE NOVARACITY":city?"DRIVE CITY":"DRIVE";
+  $("cityDrive").textContent=M.v5?"Spawn · "+(D.v5Spawn||"Tokyo"):maha?"Tokyo":"Hongcity";
+  $("gamemode").textContent=M.v5?"Free Roam":modes[D.mode]+" ▾";
   $("hint").textContent=activeCar.title;
   $("nameplate").textContent=$("carTitle").textContent=activeCar.title;
 }

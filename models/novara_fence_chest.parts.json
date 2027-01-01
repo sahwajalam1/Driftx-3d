@@ -1,0 +1,23 @@
+{
+  "format": "glb-parts-v1",
+  "bytes": 7684928,
+  "sha256": "f35df9aeb6219720f0d7abc8b5a68d499848542636c9528eba3d3305d061f484",
+  "parts": [
+    {
+      "file": "novara_fence_chest.part00.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "novara_fence_chest.part01.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "novara_fence_chest.part02.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "novara_fence_chest.part03.glb",
+      "bytes": 1393472
+    }
+  ]
+}

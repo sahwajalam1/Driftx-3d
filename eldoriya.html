@@ -1,9 +1,9 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Eldoriya • Golden Hour</title>
+<title>NovaraCity • Physics Lab</title>
 <style>
 body{margin:0;background:#111925;color:white;font:12px system-ui;overflow:hidden}canvas{display:block}header,footer{position:fixed;left:4vw;right:4vw;display:flex;align-items:center;gap:18px;z-index:2;text-shadow:0 2px 8px black}header{top:5vh}footer{bottom:5vh}b{letter-spacing:4px;font-style:italic;font-size:17px}b:before{content:'/// ';color:#ffb56d}span{margin-right:auto}a{color:white;text-decoration:none} label,button{border:1px solid #ffffff55;background:#111927a0;color:white;border-radius:22px;padding:10px 16px;cursor:pointer;font:inherit}strong{font:bold italic 52px system-ui;font-variant-numeric:tabular-nums}small{letter-spacing:2px}#msg{position:fixed;top:12vh;left:4vw;color:#ffd19b;text-shadow:0 1px 3px black;max-width:85vw} @media(max-width:700px){span,footer div{display:none}header{gap:7px;flex-wrap:wrap;top:1vh}#repo{display:none}b{font-size:12px}label,button{padding:7px}}
 </style>
-<header><b>ELDORIYA</b><span>01 &nbsp; / &nbsp; GOLDEN HOUR</span><a href="./index.html">Garage</a><a href="./credits.html">Credits</a><button id="repo">GitHub</button><label>Car<input id="localCar" type="file" accept=".glb" hidden></label><label>City<input id="file" type="file" accept=".glb" hidden></label></header>
+<header><b>NOVARACITY PHYSICS LAB</b><span>01 &nbsp; / &nbsp; GOLDEN HOUR</span><a href="./index.html">Garage</a><a href="./credits.html">Credits</a><button id="repo">GitHub</button><label>Car<input id="localCar" type="file" accept=".glb" hidden></label><label>City<input id="file" type="file" accept=".glb" hidden></label></header>
 <section id="msg">Starting renderer… Internet and WebGL 2 required.</section>
 <footer><div>WASD &nbsp; Drive &nbsp; · &nbsp; Space &nbsp; Brake &nbsp; · &nbsp; C &nbsp; Camera &nbsp; · &nbsp; L &nbsp; Lights &nbsp; · &nbsp; R &nbsp; Reset &nbsp; · &nbsp; Double-click road to relocate</div><span></span><strong id="speed">000</strong><small id="gear">KM/H</small></footer>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -38,8 +38,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const V=T.Vector3,scene=new T.Scene(),cam=new T.PerspectiveCamera(58,1,.12,3000),r=new T.WebGLRenderer({powerPreference:'high-performance'});
 document.body.append(r.domElement);document.querySelector('footer').innerHTML='<div>WASD Drive · Space Handbrake · C View · L Lights · R Reset · Double-click to respawn</div>';document.querySelector('footer').style.justifyContent='center';r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.1;
 r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
-scene.fog=new T.FogExp2(0xe4b09b,.00235);
-const sun=new T.DirectionalLight(0xffc08b,3.1),dir=new V(-.48,.23,-1).normalize();
+scene.fog=new T.FogExp2(0xa9b9c2,.00125);
+const sun=new T.DirectionalLight(0xffead5,1.65),dir=new V(-.48,.23,-1).normalize();
 scene.add(sun,sun.target,new T.HemisphereLight(0xffedf1,0x746678,.63));
 sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
 Object.assign(sun.shadow.camera,{left:-74,right:74,top:74,bottom:-74,near:.5,far:370});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.035;sun.shadow.bias=-.00012;
@@ -95,7 +95,7 @@ const waters=[];
 function lake(g,level){
  // Water's reflection camera expects local +Z as the surface normal.
  g.translate(0,-level,0).rotateX(Math.PI/2);
- let o=new Water(g,{textureWidth:1024,textureHeight:1024,waterNormals:waves,sunDirection:dir,sunColor:0xffd5a0,waterColor:0x084051,distortionScale:2.1,fog:true});
+ let o=new Water(g,{textureWidth:2048,textureHeight:2048,waterNormals:waves,sunDirection:dir,sunColor:0xffd5a0,waterColor:0x084051,distortionScale:.82,fog:true});
  o.rotation.x=-Math.PI/2;o.position.y=level;scene.add(o);waters.push(o);
  let m=o.material;m.side=T.DoubleSide;
  Object.assign(m.uniforms,{under:{value:refr.texture},depthTex:{value:refr.depthTexture},viewport:{value:new T.Vector2()},clipNF:{value:new T.Vector2(cam.near,cam.far)}});
@@ -112,7 +112,15 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setDRACOLoader(new DRACOLoader().setDecoderPath('./draco/'));
 const base='https://raw.githubusercontent.com/sahwajalam1/Driftx-3d/27c39832ee598cff775b6ecfd881d6c4419f8132/models/';
 async function load(paths){
- for(let path of paths)try{let a=await loader.loadAsync(path);a.sourceName=path.split('/').pop();return a}catch(e){console.warn(path,e)}
+ for(let path of paths)try{
+  let a;
+  if(path.endsWith('/models/NovaraCity.glb')){
+   const manifest=await (await fetch('./models/NovaraCity.parts.json')).json();
+   const bytes=new Uint8Array(manifest.bytes);let offset=0;
+   for(const p of manifest.parts){const data=new Uint8Array(await (await fetch('./models/'+p.file)).arrayBuffer());if(data.length!==p.bytes)throw Error('Incomplete Novara asset');bytes.set(data,offset);offset+=data.length;}
+   if(offset!==manifest.bytes)throw Error('Incomplete Novara model');
+   a=await loader.parseAsync(bytes.buffer,'./models/');
+  }else a=await loader.loadAsync(path);a.sourceName=path.split('/').pop();return a}catch(e){console.warn(path,e)}
 }
 const world=new C.World({gravity:new C.Vec3(0,-9.81,0)});world.broadphase=new C.SAPBroadphase(world);world.broadphase.axisIndex=2;
 const lit=(c,i)=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:i});
@@ -202,7 +210,7 @@ let carFile=load(['./car.glb','./models/car.glb','./models/koenigsegg_jesko.glb'
 let title,revision=0;
 async function mapStart(file){
  let rev=++revision;say('Loading city geometry…');
- let gl=await load(file?[file]:custom?[custom]:['./city_map.glb','./ELDORIYA_CITY.glb','./models/city_map.glb']);
+ let gl=await load(file?[file]:custom?[custom]:['./city_map.glb','./ELDORIYA_CITY.glb','./models/city_map.glb','./models/NovaraCity.glb']);
  let hong=!gl&&!file&&!custom;
  if(hong)gl=await load(['./models/Hongcity.glb',base+'Hongcity.glb']);
  if(rev!==revision)return;

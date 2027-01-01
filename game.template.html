@@ -918,7 +918,7 @@ window.dxBoot=(()=>{
         </div>
         <div>
           <button hidden id="pairDX">Laptop Sync</button><button id="installDX" hidden>Install</button> <button id="graphics">FX</button> <button id="quality">Auto</button>
-          <button type="button" onclick="location.href='./eldoriya.html'">Eldoriya</button> <button id="help">How to play</button>
+          <button type="button" onclick="const d=JSON.parse(localStorage.dxPlay||'{}');d.map=16;d.mode=0;localStorage.dxPlay=JSON.stringify(d);location.reload()">NovaraCity</button> <button id="help">How to play</button>
         </div>
       </header>
       <div id="hint"></div>
@@ -944,7 +944,7 @@ window.dxBoot=(()=>{
       <span id="bankPop" hidden></span><div id="reward" role="status"></div><div id="ghostTime"></div>
       <div id="score"><span id="points">0</span><small id="best"></small></div><div id="fps"></div>
       <div id="tools">
-        <button id="leaveRace">‹ Back</button><button id="rear">Rear</button> <button id="shoot">Photo</button> <button id="cam" aria-label="Camera: Medium. Switch to Driver">Cam · Medium</button> <button id="reset">Reset</button>
+        <button id="leaveRace">‹ Back</button><button id="rear">Rear</button> <button id="shoot">Photo</button> <button id="orbitV5" hidden aria-pressed="false" title="Free orbit camera (O)">Orbit</button> <button id="cam" aria-label="Camera: Medium. Switch to Driver">Cam · Medium</button> <button id="reset">Reset</button>
         <button id="pause" aria-label="Pause"></button>
       </div>
       <div id="chain"></div>
@@ -1054,32 +1054,20 @@ Mobile Auto uses edge blur. High and Ultra add depth-based motion blur, shadows 
       <div class="pauseRow"><button id="inside">FX</button><button id="home">Garage</button><button id="back">Resume</button></div>
     </dialog>
     <script>__THREE_BUNDLE__</script>
+    <script>__MESHOPT_DECODER__</script>
     <script>/* Maps, coins, upgrades, game modes, nitro and tilt steering. */
 window.DXPlay = (() => {
-  const MAPS = [
-    { name: "Coastal", r0: 80, amp: 14, n: 3, half: 14 },
-    { name: "Night City", r0: 105, amp: 8, n: 2, half: 17 },
-    { name: "Mountain", r0: 88, amp: 15, n: 5, half: 12 },
-    { name:"Lagoon", r0:108, amp:12, n:4, half:16 },
-    { name:"Metro GT", r0:125, amp:18, n:3, half:18 },
-    { name:"Summit", r0:98, amp:10, n:6, half:14 },
-    { name:"Winter Pass", r0:110, amp:14, n:4, half:17, biome:2 },
-    { name:"Red Canyon", r0:117, amp:20, n:3, half:16, biome:2 },
-    { name:"Pine Valley", r0:100, amp:9, n:5, half:15, biome:2 },
-    {name:"Neon District",r0:550,amp:67,n:4,half:19,biome:1,km:3.65,weather:"City"},
-    {name:"Glacier Ridge",r0:446,amp:53,n:6,half:16,biome:2,km:3.14,weather:"Snow"},
-    {name:"Monsoon Valley",r0:615,amp:84,n:3,half:17,biome:2,km:4.02,weather:"Rain"},
-    {name:"Alpine Junction",r0:300,amp:35,n:2,half:12,biome:2,weather:"Pine",
-      forks:[[.69,2.25,-69],[2.55,4.1,72],[4.34,6,-67]],tunnels:[[.18,.55],[2.31,2.5]]},
-    {name:"Copper Divide",r0:343,amp:42,n:3,half:12,biome:2,weather:"Canyon",
-      forks:[[.12,1.65,78],[1.78,3.7,-86],[4.45,6.12,71]],tunnels:[[3.84,4.29]]}
-
-  ];
-
+  // Only three active worlds. Stable IDs preserve local saves and multiplayer room IDs.
+  // Shared circuit geometry remains available inside Tokyo/Hongcity race modes.
+  const CITY_CIRCUIT = {r0:300,amp:35,n:2,half:12,biome:2,weather:"Pine",
+    forks:[[.69,2.25,-69],[2.55,4.1,72],[4.34,6,-67]],tunnels:[[.18,.55],[2.31,2.5]]};
+  const MAPS = [];
+  MAPS[14]={...CITY_CIRCUIT,name:"Hongcity",cityStart:true};
+  MAPS[15]={...CITY_CIRCUIT,name:"Tokyo",cityStart:true,tokyo:true};
+  MAPS[16]={name:"NovaraCity",r0:150,amp:0,n:1,half:6,biome:2,weather:"Forest",v5:true};
+  const MAP_IDS=Object.freeze([15,14,16]);
   const $ = (id) => document.getElementById(id);
-  MAPS.push({...MAPS[12],name:"Maha · Hongcity",cityStart:true});
-  MAPS.push({...MAPS[12],name:"Tokyo",cityStart:true,tokyo:true});
-  let data = { coins: 0, owned: [], map: 15, mode: 0, tilt: false };
+  let data = { coins: 0, owned: [], map: 16, mode: 0, tilt: false };
   try {
     Object.assign(data, JSON.parse(localStorage.dxPlay));
   } catch {}
@@ -1088,13 +1076,18 @@ window.DXPlay = (() => {
       localStorage.dxPlay = JSON.stringify(data);
     } catch {}
   };
-  if(Number(data.map)===16){data.map=15;data.mode=0;data.maha18=1;persist()}
-  if(!data.maha18||!MAPS[data.map]){
-    data.map=15;data.mode=0;data.maha18=1;persist();
+  // Migrate retired maps without resetting coins, owned cars, upgrades or records.
+  const previousMap=Number(data.map);
+  const allowed=MAP_IDS.includes(previousMap);
+  if(!allowed||!data.maha18||data.map!==previousMap||previousMap===16&&data.mode!==0){
+    data.map=allowed?previousMap:16;
+    if(!allowed||!data.maha18||data.map===16)data.mode=0;
+    data.maha18=1;persist();
   }
   if(!data.autumn190&&!globalThis.dxBoot?.lite){
     data.vehicle='jesko';data.autumn190=true;persist();
   }
+  if(!data.manualSteeringV2){data.tilt=false;data.manualSteeringV2=1;persist()}
   const mapIndex=Number(data.map);
 
   function spend(cost) {
@@ -1161,28 +1154,34 @@ window.DXPlay = (() => {
     if($("nos").style.getPropertyValue("--fill")!==fill)$("nos").style.setProperty("--fill",fill);
   }
 
-  // Tilt steering: turn the phone like a wheel.
-  let tilt = 0,
-    listening = false;
-  function onTilt(e) {
-    const angle = screen.orientation?.angle ?? window.orientation ?? 90;
-    const raw = (angle === 90 ? 1 : -1) * (e.beta || 0);
-    tilt = Math.abs(raw) < 3 ? 0 : Math.max(-1, Math.min(1, -raw / 24));
+  // Optional, calibrated sensor steering. No stale sensor survives a pause or rotation.
+  let tilt=0,listening=false,tiltZero=null,tiltOrientation=null,tiltTime=-Infinity;
+  const resetTilt=()=>{tilt=0;tiltZero=null;tiltOrientation=null;tiltTime=-Infinity};
+  function onTilt(e){
+    if(!data.tilt){resetTilt();return}
+    const angle=((screen.orientation?.angle??window.orientation??90)%360+360)%360;
+    const sensor=angle===90||angle===270?e.beta:e.gamma;
+    if(!Number.isFinite(sensor)){resetTilt();return}
+    const raw=(angle===270||angle===180?-1:1)*sensor;
+    tiltTime=performance.now();
+    if(tiltZero===null||tiltOrientation!==angle){tiltZero=raw;tiltOrientation=angle;tilt=0;return}
+    const delta=Math.atan2(Math.sin((raw-tiltZero)*Math.PI/180),Math.cos((raw-tiltZero)*Math.PI/180))*180/Math.PI;
+    const target=Math.abs(delta)<=4?0:-Math.sign(delta)*Math.min(1,(Math.abs(delta)-4)/25);
+    tilt=target===0?0:tilt+(target-tilt)*.3;
   }
-  async function enableTilt() {
-    try {
-      const ask = window.DeviceOrientationEvent?.requestPermission;
-      if (ask && (await ask.call(DeviceOrientationEvent)) !== "granted") return false;
-    } catch {
-      return false;
-    }
-    if (!listening) addEventListener("deviceorientation", onTilt);
-    listening = true;
+  async function enableTilt(){
+    if(!('DeviceOrientationEvent' in window)){resetTilt();return false}
+    try{
+      const ask=window.DeviceOrientationEvent?.requestPermission;
+      if(ask&&(await ask.call(window.DeviceOrientationEvent))!=="granted")return false;
+    }catch{return false}
+    resetTilt();
+    if(!listening){addEventListener("deviceorientation",onTilt);listening=true}
     return true;
   }
 
   return {
-    MAPS,
+    MAPS, MAP_IDS,
 
     altitude: a=>mapIndex===10?11*Math.sin(3*a)+4*Math.sin(5*a):0,
     map: MAPS[mapIndex], biome: MAPS[mapIndex].biome ?? mapIndex%3,
@@ -1196,8 +1195,8 @@ window.DXPlay = (() => {
     reset,
     step,
     hud,
-    enableTilt,
-    steer: () => (data.tilt ? tilt : 0),
+    enableTilt,resetTilt,
+    steer: () => data.tilt&&performance.now()-tiltTime<350?tilt:0,
     get nitro() {
       return nitro;
     },
@@ -1208,7 +1207,8 @@ window.DXPlay = (() => {
       return { gate, time, state };
     },
     cycleMap() {
-      data.map = (mapIndex + 1) % MAPS.length;
+      data.map = MAP_IDS[(MAP_IDS.indexOf(mapIndex)+1)%MAP_IDS.length];
+      data.mode=0;
       persist();
       location.reload();
     },
@@ -1224,7 +1224,7 @@ window.DXGfx = (() => {
     { name: "Low", ratio: 1, post: false, samples: 0, shadow: 0, smoke: window.DXMobile?.isMobile?120:250, bloom: 0 },
     { name: "Medium", ratio: 1, post: true, samples: 4, shadow: 2048, smoke: window.DXMobile?.isMobile?120:250, bloom: 3 },
     { name: "High", ratio: 1.25, post: true, samples: 4, shadow: 2048, smoke: window.DXMobile?.isMobile?120:250, bloom: 4 },
-    { name: "Ultra", ratio: 1.75, post: true, samples: 4, shadow: 2048, smoke: window.DXMobile?.isMobile?120:250, bloom: 5 },
+    { name: "Ultra", ratio: 1.75, post: true, samples: 4, shadow: 4096, smoke: window.DXMobile?.isMobile?120:250, bloom: 5 },
   ];
   function create(ctx) {
     const api = { ctx, tier: 1, TIERS };
@@ -1273,8 +1273,9 @@ DXGfx.use((api) => {
     blob = null;
   return {
     quality(tier) {
-      if (tier.shadow !== size) {
-        size = tier.shadow;
+      const requested=Math.min(tier.shadow,renderer.capabilities.maxTextureSize||4096);
+      if (requested !== size) {
+        size = requested;
         sun.shadow.map?.dispose();
         sun.shadow.map = null;
         if (size) sun.shadow.mapSize.set(size, size);
@@ -1439,7 +1440,7 @@ DXGfx.use((api) => {
   world.add(rain);
   const 
     hemi = scene.children.find((o) => o.isHemisphereLight),
-    bright = [sun.intensity, hemi.intensity];
+    bright = api.ctx.map?.v5 ? [1.40,.69] : [sun.intensity, hemi.intensity];
   let wet = null,
     t = 0;
   function weather(on) {
@@ -1458,7 +1459,8 @@ DXGfx.use((api) => {
       if (s.hit) window.DXCar.hit();
       if (!document.body.matches(".dxSpecial,.dxReplay")) window.DXCar.camera(camera, s, dt, fx().speed);
       weather(!!fx().rain);
-      if(scene.fog&&!document.body.classList.contains("mahaDrive"))scene.fog.density=.0065;
+      if(scene.fog&&api.ctx.map?.v5)scene.fog.density=wet?.00175:.00093;
+      else if(scene.fog&&!document.body.classList.contains("mahaDrive"))scene.fog.density=.0065;
       u.snowDX.value=api.ctx.winter||s.frozenZone?1:0;
       rain.visible=(wet||!!u.snowDX.value)&&!s.covered;
       if (!rain.visible) return;
@@ -1478,6 +1480,7 @@ DXGfx.use((api) => {
     <script>/* Synthesised sound: layered engine, turbo, tyres, wind, pops, rain, echo.
    No audio files. Starts only after a user gesture. */
 __POWERTRAIN__
+__DRIVEDYNAMICS__
 window.DXAudio = (() => {
   const GEARS = [0, 12, 20, 29, 38, 47, 60];
   function engine(v,throttle=0,sliding=false) {
@@ -1924,12 +1927,19 @@ window.DXMobile = (() => {
     white = flat(0xf8ffff),
     red = flat(0xff163b),
     metal = mat(0x9199ad);
-  const save={q:0,best:0,tune:{power:90,grip:81,assist:true,color:'stock'}};
+  const tuneDefaults={power:90,grip:81,assist:false,sim:true,color:'stock'};
+  const save={q:0,best:0,tune:{...tuneDefaults}};
   try{Object.assign(save,JSON.parse(localStorage.dxBMW))}catch{}
+  save.tune={...tuneDefaults,...(save.tune&&typeof save.tune==='object'?save.tune:{})};
+  const safeTune=(value,fallback,min,max)=>Number.isFinite(Number(value))?Math.min(max,Math.max(min,Number(value))):fallback;
+  save.tune.power=safeTune(save.tune.power,90,0,100);save.tune.grip=safeTune(save.tune.grip,81,0,100);
+  save.sensitivity=safeTune(save.sensitivity,100,50,160);save.damping=safeTune(save.damping,50,0,100);
+  if(!save.manualDrivingV2){save.tune.assist=false;save.manualDrivingV2=1;}
   if(save.q===3)save.q=2; if(dxBoot.lite)save.q=1;
   const tune=save.tune;
   if(!save.autumn190){save.autumn190=true;tune.color='#ffffff';try{localStorage.dxStudio=4}catch{}}
   function persist(){try{localStorage.dxBMW=JSON.stringify(save)}catch{}}
+  persist();
   let tab=0,angle=2.43,playing=false,low=false,keys={},cam=0;
   __LOD_JS__
   __ASSETS__
@@ -1971,6 +1981,8 @@ window.DXMobile = (() => {
   __TOKYO__
   __WORLD_JS__
   __WORLDMAP__
+  __NOVARAVISUALS__
+  __ELDORIYA__
 
   const disc=new T.Object3D(); // Camera compatibility anchor, never rendered.
   const gpu = true;
@@ -2049,8 +2061,9 @@ window.DXMobile = (() => {
     metal.metalness = 0.88;
     metal.roughness = 0.22;
     rubber.roughness = 0.96;
+    if(M.v5)sun.position.set(12,3.4,9);
     gfx = window.DXGfx.create({
-      T,
+      map:M,T,
       renderer,
       scene,
       camera,
@@ -2082,7 +2095,7 @@ window.DXMobile = (() => {
       streamMaha(dt);villageView();state.frozenZone=frozenTyres(state);
       if(district?.visible)cityView(cam>=3?camera.position.x:state.x,cam>=3?camera.position.z:state.z,low?(DXMobile.touch?(Math.max(116,([210,158,235][save.q]-pressure*20))):360):0);
       for(const o of world.children)if(o.userData.orchard)o.visible=o.userData.orchard.distanceToSquared(car.position)<(isMobile?6000:40000);
-      wetDriveStep();renderDistrict(dt);
+      if(M.v5)v5GraphicsStep(dt);wetDriveStep();renderDistrict(dt);
       state.hit = 0;
     };
   }
@@ -2090,13 +2103,13 @@ window.DXMobile = (() => {
   function resize() {
     const phone = isMobile;
     low = save.q===1||phone;
-    const tier=low||dxBoot.lite?0:save.q===2?2:1;
+    const tier=low||dxBoot.lite?0:save.q===2?((typeof M!=="undefined"&&M.v5&&!isMobile)?3:2):1;
     const density=Math.min(window.devicePixelRatio||1,1.5);
     const ratio=isMobile?Math.min(window.devicePixelRatio||1,[.84,.72,.9][save.q]-pressure*.06):Math.min(density,low?1:save.q===0?1.25:1.5);
     const width=$("view").clientWidth||innerWidth,height=$("view").clientHeight||innerHeight;
     renderer.setPixelRatio(ratio);
     renderer.setSize(width,height,false);
-    camera.far=low&&phone?(([215,150,320][save.q]-pressure*18)):520;
+    camera.far=(typeof M!=="undefined"&&M.v5)?(phone?1250:1700):low&&phone?(([215,150,320][save.q]-pressure*18)):520;
     camera.aspect=width/height;
     camera.updateProjectionMatrix();
 
@@ -2139,6 +2152,7 @@ window.DXMobile = (() => {
     x = M.r0 + M.amp;
     z = v = yaw = heading = turn = combo = delay = trail = 0;
     const inCity=M.cityStart&&DXPlay.data.mode===0;
+    if(M.v5){const p=v5Spawn();x=p[0];z=p[2];yaw=heading=p[3]}
     if(inCity&&M.tokyo){x=300;z=145-1500;yaw=heading=-1.403}
     else if(inCity){x=78;z=-717;yaw=heading=pi/2}
     if(inCity&&maha&&loopSpawn&&!parkStart){x=-880;z=-2240;yaw=heading=0}
@@ -2147,16 +2161,16 @@ window.DXMobile = (() => {
     clearImpact();
     if(district)district.visible=!!inCity;
     runTime = 0;
-    tyre = 25;
+    tyre = 25;DXDynamics.reset(motion);
     window.DXPlay.reset();
     window.DXPlay.hud();
     clearInputs();
 
     Object.assign(state, { x, z, v, yaw, heading, drift: false, brake: false, gas: false, hit: 0 });
-    state.boost=nosEmpty=false;
+    state.boost=nosEmpty=false;state.steeringInput=state.steeringAngle=state.yawRate=0;
     window.DXUI.resetCluster();
     if(bodyPivot)bodyPivot.rotation.set(0,0,0);
-    state.throttle=0;state.handbrake=false;state.engine=null;state.onStreet=false;state.elevation=inCity&&M.tokyo&&!parkStart&&!villageStart?surfaceY(x,z,22.2,1):surfaceY(x,z);state.supportX=x;state.supportZ=z;
+    state.throttle=0;state.handbrake=false;state.engine=null;state.onStreet=false;state.elevation=M.v5?surfaceY(x,z,v5Spawn()[1],2):inCity&&M.tokyo&&!parkStart&&!villageStart?surfaceY(x,z,22.2,1):surfaceY(x,z);state.supportX=x;state.supportZ=z;
     driftControl.reset(state);
     rollCar(0,false,null);
     gfx?.reset();
@@ -2168,6 +2182,7 @@ window.DXMobile = (() => {
     if(on&&!playing)beginReveal();
     else if(!on)endReveal();
     if(!on){
+      renderer.toneMappingExposure=.96;if(M.v5)v5SetOrbit(false);
       villageStart=false;parkStart=false;loopSpawn=false;clearDrag();disconnectRoom();updateCabin(false);
       selectView(0);
 
@@ -2180,7 +2195,11 @@ window.DXMobile = (() => {
     perfFrames=perfTime=0;$("fps").textContent="";
     if (on) {
       ui.road();
-      if(M.cityStart){
+      if(M.v5){
+        renderer.toneMappingExposure=1.1;sun.color.setHex(0xffe4c7);sun.intensity=1.40;
+        const ambient=scene.children.find(o=>o.isHemisphereLight);
+        ambient.color.setHex(0xe5efff);ambient.groundColor.setHex(0x888b79);ambient.intensity=.69;
+      }else if(M.cityStart){
         sun.color.setHex(0xffebd7);sun.intensity=1.33;
         const ambient=scene.children.find(o=>o.isHemisphereLight);
         ambient.color.setHex(0xdce5ff);ambient.intensity=1.06;
@@ -2197,11 +2216,11 @@ window.DXMobile = (() => {
     world.visible = on;
     // Retain the HDRI as scene.environment even behind the black studio cove.
     scene.background=scene.environment;avenue.visible=!on;
-    scene.fog=new T.FogExp2(0x7c858e,.0065);
+    scene.fog=new T.FogExp2(M.v5?0xa2b4bc:0x7c858e,M.v5?.00093:.0065);
     scene.backgroundIntensity=.89;
     document.body.classList.toggle("play", on);document.body.classList.toggle("mahaDrive",on&&maha&&!D.mode);zoneIndex=-1;
     reset();
-    $("netDock").hidden=!M.cityStart||!!D.mode;
+    $("netDock").hidden=M.v5||!M.cityStart||!!D.mode;
     points = 0;
     car.position.set(0, 0, 0);
     car.rotation.set(0, 0, 0);
@@ -2240,6 +2259,7 @@ window.DXMobile = (() => {
   $("radar").onkeydown=e=>{if(e.key==="Enter")$("radar").click()};
   let trackLayer;
   function route(c,m,dots=[]){
+    if(m.v5)return v5Radar(c,c===$("radar"));
     if(playing&&!D.mode&&onVillageRoute(x,z))return villageRadar(c);
     if(maha&&playing&&!D.mode&&x< -825&&loopPoints.length)return mahaRadar(c);
     if(m.cityStart&&playing&&z< -2345&&abs(x-stripX)<220)return parkRadar(c);
@@ -2312,19 +2332,18 @@ window.DXMobile = (() => {
   function hub(page){
     const maps=page==="maps";
     const choices=maps?P.MAPS:modes;
-    const order=choices.map((_,i)=>i);
-    if(maps)order.unshift(...order.splice(14,2));
+    const order=maps?P.MAP_IDS:choices.map((_,i)=>i);
     let cards=order.map(i=>{
       const n=choices[i];
       let body=
-        maps?'<canvas width="260" height="260"></canvas>'+n.name+'<small>'+(n.tokyo?"Expressway · Free Roam":n.cityStart?"Four zones · Drag · Parking":n.forks?"3 forks · "+n.tunnels.length+" tunnel(s)":n.km?n.km+" km · "+n.weather:["Snow","Desert","Forest"][i-6]||["Coast","City","Alpine"][i%3])+' · '+n.half*2+' m wide</small>':
+        maps?'<canvas width="260" height="260"></canvas>'+n.name+'<small>'+(n.v5?"Scenic world · 5 spawns":n.tokyo?"Expressway · Free Roam":n.cityStart?"Four zones · Drag · Parking":n.forks?"3 forks · "+n.tunnels.length+" tunnel(s)":n.km?n.km+" km · "+n.weather:["Snow","Desert","Forest"][i-6]||["Coast","City","Alpine"][i%3])+' · '+n.half*2+' m wide</small>':
         n+'<small>'+(['Unlimited drifting','16 timed gates'][i]||('You + '+(i-2)+' allies vs '+(i-1)+' rivals'))+'</small>';
       return '<button data-id="'+i+'" class="'+((maps&&i>=9)?'featured ':'')+(i===(maps?P.mapIndex:D.mode)?'sel':'')+'">'+body+'</button>';
     }).join("");
     let setting=(key,items)=>items.map((v,i)=>'<button data-key="'+key+'" data-value="'+i+'" class="'+(D[key]===i?'sel':'')+'">'+v+'</button>').join(" ");
     hubBox.innerHTML='<div class="row"><i>DRIFT X / '+D.coins+' COINS · '+D.wins+' WINS</i><button id="closeHub">Close ×</button></div><h2>'+
       (maps?"SELECT MAP":"RACE MODE")+'</h2><p>'+
-      (      maps?"Hongcity and Tokyo open in Free Roam. Timed and team races start on the Alpine circuit.":"Offline team races • Blue allies, red rivals. Ghost cars pass through each other. Positions at your finish decide team points. First earns the most, ties go to the leader’s team.")+
+      (      maps?"Tokyo and Hongcity support racing and Free Roam. NovaraCity is a scenic Free Roam world.":"Offline team races • Blue allies, red rivals. Ghost cars pass through each other. Positions at your finish decide team points. First earns the most, ties go to the leader’s team.")+
       '</p><div class="cards">'+cards+'</div>'+(!maps?'<div class="row">AI pace <div>'+setting("level",["Easy","Sport","Pro"])+'</div></div><div class="row">Team laps <div>'+setting("laps",["","1","2","3"]).replace(/^<button[^>]*><\/button>/,"")+'</div></div>':"");
     if(!hubBox.open){hubBox.showModal();hubBox.scrollTop=0}
     $("closeHub").onclick=()=>hubBox.close();
@@ -2332,13 +2351,14 @@ window.DXMobile = (() => {
     hubBox.querySelectorAll("[data-key]").forEach(b=>b.onclick=()=>{D[b.dataset.key]=+b.dataset.value;P.persist();hub(page)});
     hubBox.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>{
       let i=+b.dataset.id;hubBox.close();
-      if(maps){D.map=i;if(P.MAPS[i].cityStart)D.mode=0;P.persist();persist();if(i!==P.mapIndex)location.reload();else garageInfo()}
+      if(maps){if(!P.MAP_IDS.includes(i))return;D.map=i;D.mode=0;P.persist();persist();if(i!==P.mapIndex)location.reload();else garageInfo()}
       else{D.mode=i;P.persist();garageInfo()}
     });
   }
   $("map").onclick=()=>hub("maps");
-  $("gamemode").onclick=()=>hub("modes");
+  $("gamemode").onclick=()=>{if(!M.v5)hub("modes")};
 
+  if(M.v5){$("versus").style.display="none";$("gamemode").disabled=true;$("orbitV5").hidden=false;$("orbitV5").onclick=()=>v5SetOrbit(!v5OrbitActive);}
   D.flow??=1;
   const quick=[...document.querySelectorAll("#versus button")];
   function refreshVS(){
@@ -2415,6 +2435,7 @@ window.DXMobile = (() => {
     cooldown=0;traffic=[];fleetPool.forEach(b=>b.obj.visible=false);
 
     if(!playing||(!D.flow&&!roomCode))return;
+    if(M.v5)return v5StartTraffic();
     if(M.cityStart&&!D.mode)return startCityNPC();
     const n=isMobile?3:expanded?(D.flow===1?32:60):(D.flow===1?12:24);
     for(let i=0;i<n;i++){
@@ -2480,7 +2501,7 @@ window.DXMobile = (() => {
   }
   function startGrid(){
     pool.forEach(o=>o.visible=false);grid=null;$("split").textContent="";
-    if(!playing||D.mode<2)return;
+    if(M.v5||!playing||D.mode<2)return;
     grid={clock:-3,p:0,last:0,bots:[],me:{name:"YOU",team:0,p:0}};
     for(let i=1;i<2*(D.mode-1);i++){
       let team=i%2,obj=pool[i]??=makeRacer(team);
@@ -2541,13 +2562,16 @@ window.DXMobile = (() => {
   hubBox.oncancel=e=>{if(playing){e.preventDefault();$("toGarage").click()}};
   $("tilt").checked = window.DXPlay.data.tilt;
   $("tilt").onchange = async (e) => {
+    clearInputs();
     window.DXPlay.data.tilt = e.target.checked && (await window.DXPlay.enableTilt());
+    window.DXPlay.resetTilt();
     e.target.checked = window.DXPlay.data.tilt;
     window.DXPlay.persist();
   };
   $("go").onclick = () => {
     if(swapping)return;
-    if (window.DXPlay.data.tilt) window.DXPlay.enableTilt();
+    if(window.DXPlay.data.tilt)window.DXPlay.enableTilt().then(ok=>{if(!ok){window.DXPlay.data.tilt=false;$("tilt").checked=false;window.DXPlay.persist()}});
+    window.DXPlay.resetTilt();
     document.activeElement.blur();
     window.DXMobile.enter();
     race(true);
@@ -2560,6 +2584,7 @@ window.DXMobile = (() => {
   $("stripGo").hidden=!M.cityStart;
   $("cityDrive").hidden=false;
   $("cityDrive").onclick=()=>{
+    if(M.v5){D.v5Spawn=v5SpawnNames[(v5SpawnNames.indexOf(D.v5Spawn||"Tokyo")+1)%v5SpawnNames.length];P.persist();garageInfo();return}
     const target=P.mapIndex===14?15:14;
     D.map=target;D.mode=0;P.persist();persist();
     if(target!==P.mapIndex)location.reload();else garageInfo();
@@ -2580,7 +2605,8 @@ window.DXMobile = (() => {
   // Track each finger separately. A keyboard key can hold the same action.
   const fingers=new Map(), keyboard=new Map();
   const wheel=$("handwheel");
-  let drag=null,wheelInput=0,driftPulse=0,brakeTap=0;
+  let drag=null,wheelInput=0,brakeTap=0,brakeResetPending=true;
+  const inputBlocked=()=>!playing||v5OrbitActive||window.DXUI.photo.on||!!document.querySelector("dialog[open]");
   function steeringMode(enabled){
     clearInputs();
     save.wheel=enabled;
@@ -2593,40 +2619,42 @@ window.DXMobile = (() => {
   $("padsMode").onclick=()=>{steeringMode(false);persist()};
   $("wheelMode").onclick=()=>{steeringMode(true);persist()};
   wheel.onpointerdown=e=>{
-    if(!playing||drag||e.button!==0||window.DXUI.photo.on)return;
+    if(inputBlocked()||drag||e.button!==0)return;
     e.preventDefault();
     const r=wheel.getBoundingClientRect();
     const cx=r.left+r.width/2,cy=r.top+r.height/2;
     const dx=e.clientX-cx,dy=e.clientY-cy;
-    drag={id:e.pointerId,cx,cy,x:e.clientX,width:r.width,angle:Math.atan2(dy,dx),
+    wheelInput=0;
+    drag={id:e.pointerId,cx,cy,x:e.clientX,width:r.width,angle:Math.atan2(dy,dx),rebase:false,
       horizontal:Math.hypot(dx,dy)<r.width*.26};
     wheel.classList.add("held");
     try{wheel.setPointerCapture(e.pointerId)}catch{}
   };
   addEventListener("pointermove",e=>{
     if(!drag||drag.id!==e.pointerId)return;
+    if(inputBlocked()||(e.pointerType==="mouse"&&e.buttons===0)){releaseWheel();return}
     const dx=e.clientX-drag.cx,dy=e.clientY-drag.cy;
-    if(drag.horizontal)wheelInput=clamp((drag.x-e.clientX)/(.48*drag.width),-1,1);
+    if(drag.horizontal){const d=drag.x-e.clientX;wheelInput=Math.abs(d)<2?0:clamp(d/(.48*drag.width),-1,1)}
     else{
       const a=Math.atan2(dy,dx),delta=a-drag.angle;
-      if(Math.hypot(dx,dy)>drag.width*.1)
-        wheelInput=clamp(wheelInput-Math.atan2(sin(delta),cos(delta))/(pi*.5),-1,1);
-      drag.angle=a;
+      if(Math.hypot(dx,dy)<drag.width*.13){drag.rebase=true;return}
+      if(!drag.rebase)wheelInput=clamp(wheelInput-Math.atan2(sin(delta),cos(delta))/(pi*.5),-1,1);
+      drag.angle=a;drag.rebase=false;
     }
   });
   function releaseWheel(){
-    drag=null;wheelInput=0;wheel.classList.remove("held");
+    const id=drag?.id;drag=null;wheelInput=0;wheel.classList.remove("held");
+    if(id!==undefined)try{if(wheel.hasPointerCapture?.(id))wheel.releasePointerCapture(id)}catch{}
   }
   wheel.onlostpointercapture=e=>{if(drag?.id===e.pointerId)releaseWheel()};
   function steeringInput(){
-    const raw=+!!keys.a - +!!keys.d || (drag?wheelInput:window.DXPlay.steer());
-    return clamp(raw*(save.sensitivity??100)/100,-1,1);
+    if(inputBlocked())return 0;
+    const raw=(keys.a||keys.d)?(+!!keys.a - +!!keys.d):drag?wheelInput:save.wheel?0:window.DXPlay.steer();
+    return clamp((Number.isFinite(raw)?raw:0)*(save.sensitivity??100)/100,-1,1);
   }
   function pedalSlide(dt,steer){
-    if(v<=8||abs(steer)<.22)driftPulse=0;
-    const active=driftPulse>0||(v>6&&brakeTap>0);
+    const active=v>6&&(!!keys[" "]||brakeTap>0);
     brakeTap=max(0,brakeTap-dt);
-    driftPulse=max(0,driftPulse-dt);
     return active;
   }
   function syncAction(k){
@@ -2636,7 +2664,6 @@ window.DXMobile = (() => {
   function releaseFinger(id,cancel=false){
     if(drag?.id===id)releaseWheel();
     if(cancel&&fingers.get(id)?.dataset.k===" ")brakeTap=0;
-    if(cancel&&fingers.get(id)?.dataset.k==="s")driftPulse=0;
     const button=fingers.get(id);
     if(!button)return;
     fingers.delete(id);
@@ -2644,32 +2671,40 @@ window.DXMobile = (() => {
     syncAction(button.dataset.k);
   }
   function clearInputs(){
-    releaseWheel();driftPulse=brakeTap=0;
-    for(const button of fingers.values())button.classList.remove("held");
-    fingers.clear();
-    keyboard.clear();
-    keys={};
+    releaseWheel();brakeTap=0;brakeResetPending=true;
+    const prior=[...fingers.entries()];fingers.clear();
+    for(const [id,button] of prior){
+      button.classList.remove("held");
+      try{if(button.hasPointerCapture?.(id))button.releasePointerCapture(id)}catch{}
+    }
+    keyboard.clear();keys={};
+    if(typeof turn!=="undefined")turn=0;
+    window.DXPlay.resetTilt?.();
+    $("race").style?.setProperty?.("--steering","0deg");
   }
   for(const button of document.querySelectorAll("[data-k]")){
     button.onpointerdown=e=>{
-      if(!playing || e.button!==0 || window.DXUI.photo.on)return;
+      if(inputBlocked()||e.button!==0)return;
       e.preventDefault();
       releaseFinger(e.pointerId);
       fingers.set(e.pointerId,button);
       if(button.dataset.k===" "&&v>6)brakeTap=.16;
-      if(button.dataset.k==="s"&&v>8&&abs(steeringInput())>=.22)driftPulse=.55;
       button.classList.add("held");
       syncAction(button.dataset.k);
       try{button.setPointerCapture(e.pointerId)}catch{} // window handles releases too
     };
     button.onlostpointercapture=e=>{
-      if(fingers.get(e.pointerId)===button)releaseFinger(e.pointerId);
+      if(fingers.get(e.pointerId)===button)releaseFinger(e.pointerId,true);
     };
   }
   for(const event of ["pointerup","pointercancel"])
     addEventListener(event,e=>releaseFinger(e.pointerId,event==="pointercancel"),true);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)clearInputs()});
   addEventListener("pagehide",clearInputs);
+  addEventListener("orientationchange",clearInputs);
+  addEventListener("pointermove",e=>{
+    if(e.pointerType==="mouse"&&e.buttons===0&&fingers.has(e.pointerId))releaseFinger(e.pointerId,true);
+  });
   // Older iOS versions can send browser pinch gestures despite viewport rules.
   for(const event of ["gesturestart","gesturechange"])
     document.addEventListener(event,e=>{
@@ -2680,12 +2715,13 @@ window.DXMobile = (() => {
       e.key
     ] || e.key.toLowerCase();
   onkeydown = (e) => {
-    if (!playing || document.querySelector("#networkDX[open],#finishDX[open]") || $("hub").open || $("panel").open || window.DXUI.photo.on) return;
-    let k = key(e);
+    if(M.v5&&playing&&e.key.toLowerCase()==="o"&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!window.DXUI.photo.on&&!document.querySelector("dialog[open]")){e.preventDefault();v5SetOrbit(!v5OrbitActive);return}
+    if(inputBlocked()||e.ctrlKey||e.altKey||e.metaKey||e.target?.matches?.("input,textarea,select"))return;
+    let k=key(e);
+    if(!["w","a","s","d"," ","n","shift","r","m","b","c","escape"].includes(k))return;
     e.preventDefault();
-    if (e.repeat) return;
-    keyboard.set(e.code||e.key,k);
-    syncAction(k);
+    if(e.repeat)return;
+    if(["w","a","s","d"," ","n","shift"].includes(k)){keyboard.set(e.code||e.key,k);syncAction(k)}
     if (k == "r") reset();
     if(k==="m")$("radar").click();
     if (k == "b") $("rear").click();
@@ -2703,74 +2739,63 @@ window.DXMobile = (() => {
   };
   let tyre = 25, nosEmpty=false;
   __DRIFTCONTROL__
+  const DXDynamics=window.DXDynamics,motion={};DXDynamics.reset(motion);
   function drive(dt) {
     runTime += dt;
+    if(brakeResetPending){motion.reverseWait=0;motion.braking=false;motion.wheelAngle=motion.yawRate=0;brakeResetPending=false}
     state.hit = 0;
     state.contact=false;
     const nosHeld=!!(keys.n||keys.shift);
     if(!nosHeld)nosEmpty=false;
     else if(window.DXPlay.nitro<=.02)nosEmpty=true;
-    let gas = +!!keys.w,
-      brake = +!!keys.s,
-      steer = steeringInput(),
-      slide = pedalSlide(dt,steer) || (keys[" "] && v > 6),
-      boost = nosHeld && !nosEmpty,
-      up = tune.up || { speed: 0, drift: 0 },
-      cap = (dxMotor.top+up.speed*2+(boost?24:0))/3.6;
+    let gas=+!!keys.w,brake=+!!keys.s,steer=steeringInput(),
+      slide=pedalSlide(dt,steer),boost=nosHeld&&!nosEmpty&&!brake,
+      up=tune.up||{speed:0,drift:0};
     const held=dragLock(gas||boost);
-    if(held){gas=boost=slide=steer=0;brake=0;v=0;turn=0}
-    const kick=driftControl.input(dt,state,v,gas,brake,slide||keys[" "],steer,held||impact.righting||impact.lock);
-    slide=!!(slide||kick||state.burnout);
-    if(state.burnout)boost=false;
-    const response=(1.6-save.damping*.012)*Math.sqrt(save.sensitivity/100);
-    turn=window.DXCar.steer(turn,steer,v,slide,dt*response);
-    state.handbrake=!!slide;
-    if(save.wheel||cam===2)$("race").style.setProperty("--steering",(-90*turn).toFixed(2)+"deg");
-    const rolling=gas?0:.44+v*v*.0008;
-    const power=.55+tune.power*.005+.022*up.speed;
-    if(state.burnout)v=0;
-    else if(brake)v-=dt*(v>0?dxMotor.brakes*(kick?.24:1):4.5);
-    else if(gas||boost)v+=dt*((v<0?12:thrust(dxMotor,v)*power)+(boost?5:0));
-    if(!brake)v=Math.sign(v)*max(0,abs(v)-dt*(rolling+(slide?(kick?(gas?.25:1.2):4):0)));
-    v=clamp(v,-10,max(cap,v-dt*7));
-    let a = Math.atan2(z, x),
-      center = laneAt(a,Math.hypot(x,z)),
-      err = Math.hypot(x,z)-center,
-      target = -a + Math.atan2(laneSlope(a,center),center);
-    let delta = Math.atan2(sin(target - yaw), cos(target - yaw));
-    let assist =
-      tune.assist && v > 1 && !slide && abs(err)<W*.68 && abs(steer)<.15 && abs(delta)<.75 && !impact.lock && !impact.righting
-        ? clamp(delta * 1.4 + err * 0.085, -0.68, 0.68) * (1 - abs(turn) * 0.75)
-        : 0;
-    if(M.tokyo&&!D.mode&&!dragRun&&tune.assist&&v>2&&!slide&&abs(steer)<.03&&
-       abs(turn)<.08&&!impact.lock&&!impact.righting)assist=eastAssist();
-    const spin=driftControl.pivot(dt,state,turn,yaw,axles[0]?.steer.position);
-    const yawRate=state.burnout?spin:(turn*dxMotor.turn*(slide?1.95:1.38)+assist)*clamp(v/10,-1,1);
-    yaw += dt*yawRate;
-    let grip = 1;
-    if (tune.sim) {
-      tyre = clamp(
-        tyre + dt * (abs(yaw - heading) * abs(v) * 2.2 - (tyre - 25) * 0.035),
-        25,
-        140,
-      );
-      grip = tyre < 70 ? 0.78 + (0.22 * (tyre - 25)) / 45 : 1;
-      if (tyre > 100) grip = 1 - (tyre - 100) * 0.008;
+    if(held){gas=brake=0;boost=slide=false;steer=0;v=turn=0;motion.reverseWait=0}
+    // Race assistance is explicit opt-in, and never steers the car in Free Roam.
+    let assist=0;
+    if(!M.v5&&D.mode>0&&tune.assist===true&&!held&&v>2&&!slide&&abs(steer)<.025&&!impact.lock&&!impact.righting){
+      const a=Math.atan2(z,x),center=laneAt(a,Math.hypot(x,z)),err=Math.hypot(x,z)-center;
+      const target=-a+Math.atan2(laneSlope(a,center),center);
+      const delta=Math.atan2(sin(target-yaw),cos(target-yaw));
+      if(abs(err)<W*.55&&abs(delta)<.45)assist=clamp(delta*.38+err*.018,-.18,.18);
     }
-    grip*=dxMotor.grip;if(winter)grip*=.79;
-    const normalGrip=6+tune.grip*.055,slideGrip=1.75+tune.grip*.011;
-    const lateral=driftControl.loose>.001?normalGrip+(slideGrip-normalGrip)*driftControl.loose:(slide?slideGrip:normalGrip);
-    if(state.burnout)heading=yaw;
-    heading +=
-      (yaw - heading) *
-      min(
-        1,
-        dt * lateral * grip,
-      );
-    let slip = abs(yaw - heading);
+    const surfaceId=(winter||onVillageRoute(x,z)&&x< -346&&abs(z-villageZ)<7)?2:tyreSurface({x,z,elevation:state.elevation,onStreet:state.onStreet});
+    const surface=surfaceId===2?'snow':surfaceId===1?'dirt':fx.rain?'water':'asphalt';
+    const hand=!!keys[" "];
+    // Keep explicit burnouts: at rest, press gas + handbrake; only deliberate steer pivots.
+    driftControl.input(dt,state,v,gas,brake,hand,steer,held||impact.righting||impact.lock);
+    const burnout=state.burnout;state.hardStop=false;
+    if(burnout){boost=false;slide=false;assist=0;}
+    const controls={gas,brake,steer,slide,boost,assist,surface,grade:Math.sin(car.rotation.x),
+      smoothing:save.damping,power:tune.power,grip:tune.grip,sim:!!tune.sim,upgrade:up.speed,wheelbase:vehicleWheelbase()};
+    let yawRate=0,travel=0;const startX=x,startZ=z;
     advanceOpponents(dt);
     const passes=moveTraffic(dt);
-    if(dt>0)moveBody(dt,driftControl.dx,driftControl.dz);
+    if(dt>0)moveBody(dt,h=>{
+      if(held){v=turn=0;motion.yawRate=motion.wheelAngle=0;motion.braking=false;return}
+      Object.assign(motion,{v,yaw,heading,turn,tyre});
+      if(impact.lock||impact.righting)controls.assist=0;
+      // Keep a rolling/recovering car from accepting new throttle or steering.
+      if(impact.righting){turn=0;motion.reverseWait=0;motion.wheelAngle=motion.yawRate=0;motion.braking=false;return}
+      if(burnout){
+        motion.turn=DXDynamics.steering(turn,steer,0,true,h,save.damping);
+        motion.wheelAngle=motion.turn*.55*dxMotor.turn;
+        motion.yawRate=driftControl.pivot(h,state,motion.turn,yaw,axles[0]?.steer.position);
+        motion.yaw=DXDynamics.wrap(yaw+motion.yawRate*h);motion.heading=motion.yaw;motion.v=0;motion.reverseWait=0;motion.braking=true;
+        ({v,yaw,heading,turn,tyre,yawRate}=motion);
+        return {dx:driftControl.dx,dz:driftControl.dz};
+      }
+      driftControl.omega=0;
+      DXDynamics.step(motion,controls,dxMotor,h);
+      ({v,yaw,heading,turn,tyre,yawRate}=motion);
+      travel+=v*h;
+    });
+    if(held||dt===0&&v===0){yawRate=0;motion.wheelAngle=0}
+    state.handbrake=!!slide||burnout;state.steeringInput=steer;state.steeringAngle=motion.wheelAngle;state.yawRate=yawRate;state.surface=surface;
+    $("race").style.setProperty("--steering",(-90*turn).toFixed(2)+"deg");
+    const slip=Math.abs(DXDynamics.wrap(yaw-heading));
     if(!state.contact)challenge.near(passes);
     car.position.set(x,state.elevation,z);
     car.rotation.set(0,yaw,0,"YXZ");slope(car,yaw);
@@ -2782,21 +2807,21 @@ window.DXMobile = (() => {
     state.v = v;
     state.yaw = yaw;
     state.heading = heading;
-    state.drift = !state.hit && (state.burnout || (slip > 0.21 && v > 7));
-    state.slip=slip;
-    state.brake = !!brake || !!keys[" "];
-    state.gas = !!gas;
-    state.throttle+=(gas-state.throttle)*(1-Math.exp(-dt*(gas?14:10)));
+    state.drift = !state.hit && (burnout||(slip > 0.21 && v > 7));
+    state.brake = !held&&(hand||(!!brake&&v>=0)||!!motion.braking);
+    state.gas = !!gas&&!brake;
+    state.throttle+=(+state.gas-state.throttle)*(1-Math.exp(-dt*(state.gas?14:10)));
     state.boost = boost;
     // Tilt the sprung body around the roll axis, keeping wheels on the road.
-    suspension(dt,yawRate*(state.burnout?5:v),gas,boost,brake,v,state);
+    suspension(dt,yawRate*(burnout?5:v),gas,boost,brake,v,state);
     wetFrame(dt);
     state.engine=window.DXAudio.engine(v,state.throttle,state.handbrake);
-    if(state.burnout)state.engine.rpm=Math.round(dxMotor.limit*(.78+.045*sin(runTime*19)));
+    if(burnout)state.engine.rpm=Math.round(dxMotor.limit*(.78+.045*sin(runTime*19)));
     window.DXCar.feedback(state,v<-.1?0:state.engine.gear);
-    rollCar(turn,state.brake,v*dt,dt,state);
+    rollCar(motion.wheelAngle/.32,!!brake||!!slide||state.drift,Math.sign(travel)*Math.min(Math.abs(travel),Math.hypot(x-startX,z-startZ)),dt,state);
     window.DXPlay.step(dt, x, z, state.drift, boost);
     window.DXPlay.hud();
+    state.slip=slip;
     state.tyreSurface=(winter||onVillageRoute(x,z)&&x< -346&&abs(z-villageZ)<7)?2:tyreSurface(state);
     state.driftBonus=1+.15*up.drift;
     const backwards=rear||(v<-.45&&brake&&!state.contact);
@@ -2845,7 +2870,7 @@ __CINEMA__
     last = t;
     if (document.hidden || graphicsCard.open || $("networkDX").open || $("finishDX").open || $("installHelp").open || $("hub").open || $("panel").open || $("effects").open) {
       perfTime=perfFrames=0;
-      if(fingers.size||keyboard.size)clearInputs();
+      if(fingers.size||keyboard.size||drag||turn||DXPlay.data.tilt)clearInputs();
       window.DXAudio.hush();
       return;
     }
@@ -2854,7 +2879,7 @@ __CINEMA__
       window.DXAudio.hush();
       return;
     }
-    if (window.DXUI.photo.on){updateCabin(false);return window.DXUI.photo.frame()}
+    if (window.DXUI.photo.on){if(M.v5&&v5OrbitActive)v5SetOrbit(false);updateCabin(false);return window.DXUI.photo.frame()}
     if (!playing) {
       if(DXMobile.touch&&save.q<2&&t-lastGarageTick<32)return;
       lastGarageTick=t;
@@ -2874,6 +2899,7 @@ __CINEMA__
       return;
     }
     if (playing) {
+      if(M.v5){v5WaterTime.value+=dt;if(v5OrbitActive){moveTraffic(dt);v5Orbit.update();updateCabin(false);draw(dt);return}}
       if(reels.playback(dt))return;
       if(!perfTime)perfTime=t;
       if(++perfFrames&&t-perfTime>=1000){
@@ -2913,7 +2939,7 @@ __CINEMA__
     $("view").addEventListener("webglcontextlost",e=>{e.preventDefault();dxBoot.fail()});
     renderer.debug.onShaderError=(gl,p,vs,fs)=>{console.error(gl.getProgramInfoLog(p),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs));dxBoot.fail()};
     await loadAutumn();
-    buildOriginalCircuit();
+    if(!M.v5)buildOriginalCircuit();
     graphics();
   }
   await dxBoot.step(4,"Loading "+activeCar.title+" and HDR sky…");
@@ -2922,10 +2948,15 @@ __CINEMA__
     await dxBoot.step(5,"Loading "+(M.tokyo?"Tokyo":"Hongcity")+"…");
     await loadDistrict();
   }
-  buildTerrain();buildVerges();protectRoads();
-  if(M.cityStart){buildPark();await buildVillage()}
-  await dxBoot.step(5,"Preparing scenery…");
-  await buildMaha();buildDriveAutumn();
+  if(M.v5){
+    buildVerges(); // Keep the garage's original autumn showroom; no legacy road trees.
+    await dxBoot.step(5,"Loading NovaraCity and its roads…");await installV5();
+  }else{
+    buildTerrain();buildVerges();protectRoads();
+    if(M.cityStart){buildPark();await buildVillage()}
+    await dxBoot.step(5,"Preparing scenery…");
+    await buildMaha();buildDriveAutumn();
+  }
   await initCabin();bindRoom();bindDrag();
   await dxBoot.step(5,"Preparing cockpit…");
   const ui = window.DXUI.garage({

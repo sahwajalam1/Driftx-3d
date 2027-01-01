@@ -33,7 +33,7 @@
         !tune.sim,
       ).classList.toggle("active", !!tune.sim);
       opt(
-        "Assist " + (tune.assist ? "ON" : "OFF"),
+        "Race lane assist " + (tune.assist ? "ON" : "OFF"),
         "assist",
         !tune.assist,
       ).classList.toggle("active", tune.assist);

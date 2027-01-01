@@ -1,4 +1,4 @@
-# DRIFTX 1.9.1 Autumn • Tokyo and Hongcity
+# DRIFTX — Tokyo, Hongcity and NovaraCity
 
 Extract the complete folder before starting. All game models, textures, HDR lighting, local decoders and the compiled index.html are included.
  
@@ -6,17 +6,17 @@ The first launch selects the white Jesko and Autumn lighting. Drag across the ca
 
 ## Village drive
 
-Choose Tokyo or Maha · Hongcity, then press Village in the garage. This starts Free Roam on the approach, facing the hill. To drive there yourself, head to the drag strip, enter the drift park and take the exit in the middle of the east fence. The 320 m street ends at a turning area. Use Drone → Scenery → Village to view the hillside. The scanned buildings are scenery.
+Choose Tokyo or Hongcity, then press Village in the garage. This starts Free Roam on the approach, facing the hill. To drive there yourself, head to the drag strip, enter the drift park and take the exit in the middle of the east fence. The 320 m street ends at a turning area. Use Drone → Scenery → Village to view the hillside. The scanned buildings are scenery.
 
-The supplied street, grass chunks, rock terrain and village GLBs have been optimized for this build. Keep these fitted files in models/. The street uses the scanned icy surface with the original handling. village.js controls placement and streaming. Run python build.py after editing sources.
+The supplied street, grass chunks, rock terrain and village GLBs have been optimized for this build. Keep these fitted files in models/. The street uses the scanned icy surface with surface-dependent grip. village.js controls placement and streaming. Run python build.py after editing sources.
 
 ## First drive
 
 - Windows with Python 3.10+ installed — double-click START.bat. Keep its console open. Use MOBILE.bat for a phone browser on the same trusted Wi-Fi and open the printed PHONE address. Opening index.html directly from File Explorer can block local GLBs.
 - For an existing Android app that supports Laptop Sync, see the instructions below. This source release does not include an APK.
-- Choose Maha · Hongcity → MAHA LOOP to start on the highway. Follow the minimap through Cherry Pass, Frozen Lake and Fuji Forest. Return by the gap next to the marked parking bays. DRIVE CITY starts downtown. Use Tokyo to switch cities. The four continuous zones belong to Maha. Other maps get the five scenery models as landmarks.
+- Choose Hongcity → MAHA LOOP to start on the highway. Follow the minimap through Cherry Pass, Frozen Lake and Fuji Forest. Return by the gap next to the marked parking bays. DRIVE CITY starts downtown. Use Tokyo to switch cities. The four continuous zones belong to Maha. Other maps get the five scenery models as landmarks.
 - Select ¼ mile for the drag strip and Start Drag Race for AI. To race a friend use the same city, server and room and stage in opposite lanes. Street Race uses a circuit, switching city entries to Alpine Junction.
-- Use WASD or arrows, Space for drift, Shift for boost. On touch use the steering selector, gas, brake while turning and boost. H hides the HUD. Replay and camera controls are in the driving UI.
+- Use WASD or arrows, Space for drift, Shift for boost. On touch use the steering selector, gas, brake, explicit handbrake and boost. H hides the HUD. Replay and camera controls are in the driving UI.
 - Tap the current quality in the garage to choose Smooth (mobile default, 0.72), HD (0.84), or Ultra HD (0.90). On desktop the caps are 1, 1.25 and 1.5 respectively. These are preset names, not fixed video resolutions. Mobile adaptive performance lowers resolution after two slow seconds and restores it after nine stable seconds. It can be disabled in the quality panel. FPS depends on device, thermal state and GLB complexity.
 
 ## Cockpit and camera shortcuts
@@ -64,3 +64,15 @@ Use self-contained, Y-up static models. Keep each below 110,000,000 bytes for An
 ## Checks
 
 Run python build.py, npm ci, then node tests/contact.cjs, node tests/decks.cjs, node tests/roads.cjs and node tests/online.cjs. Other JS checks are under tests/. Run python tests/link.py to check delivery over loopback with a temporary pairing key. These tests do not measure real phone frame rates.
+
+## Manual driving update
+Steering assist and tilt default OFF, with one-time migration of older saves. Race lane assist is opt-in and free roam is manual. Use Space / handbrake for drift; ordinary braking no longer requests a drift. At rest, gas + explicit handbrake allows the retained burnout feature. Speed-limited bicycle steering, combined surface friction and 120 Hz maximum physics substeps are shared across PC and Android. Actual decoded wheel geometry controls contact, steering and rotation, while existing rotor heat and showroom/camera features remain. Run the new tests in tests/driving-physics.cjs, tests/driving-input.cjs and tests/wheel-contact.cjs. A real device/GPU playtest remains necessary.
+
+## NovaraCity
+The supplied updated NovaraCity world replaces the compact V5 map; Tokyo and Hongcity remain the other two active choices. Existing car assets and game systems are retained. NovaraCity uses the uploaded meshopt-compressed model (local decoder bundled, no CDN), 31 collision-sampled road surfaces, 5 spawn points, original 74 UMAR shop signs and 48 highway lights, plus the original extra directional signs. The playable footprint is about 520 × 520 m, with an elevated highway at 100 m; distant surroundings are scenic, not extra drivable roads.
+
+The uploaded Hero Mountain, Fuji, alpine range and waterfall are placed in distinct skyline positions outside the driving bounds. Pine forest uses the user's realistic PBR pine: 380 original pines replaced and 266 new individually varied, grounded trees with trunk colliders. Three geometric LODs (47,444 / 8,216 / 1,798 triangles) share the original four texture images, with spatially culled distant tiles. 139 cherry/maple trees use the supplied textured cherry and detailed autumn tree assets. More than 7,500 photographic plant positions fill roadside and shoreline patches; desktop/mobile use different density and distance budgets. Embedded tree roots, bridge footings, pavement foundations and a continuous irregular 2.4 km radius scenic terrain skirt remove unsupported-looking gaps.
+
+More than 4,400 swept steel/concrete modern crash-barrier segments follow the actual road edges, with oriented collision and merge openings; 64 signal heads at 16 intersections use staged red/amber/green signals and basic NPC stopping. The user's rustic fence/chest kit is assembled only at the lakeside forest lookout. Photo soil, stone and snow, natural albedos, wet asphalt, realistic sky and altitude/slope breakup, fog and soft shadows enhance materials. Ultra HD selects 4096 sun shadows and up to 2048 planar water reflection/refraction; four lakes share one pair of render targets, with spectral fine-ripple normals. Mobile uses cheaper HDR reflective water. These are real-time approximations, not path tracing. Press O or Orbit for free camera; WASD/arrows and existing mobile controls remain supported. The optional standalone Cannon-es experiment remains at eldoriya.html, not a fourth map.
+
+Large model files are stored as lossless binary segments for reliable platform sync. Run python restore_novara.py to restore the single original NovaraCity GLB for Blender. Hero Mountain geometry and image bytes were compressed losslessly using meshoptimizer, preserving source texture resolution. Individual part files are not standalone GLBs. The pine runtime asset is a real geometric simplification of the uploaded model, preserving all four original PBR maps; the source pine is retained separately as supplied. The fence/chest source bytes are unchanged. Tests: tests/novara-world-detail.cjs, tests/novara-pines.cjs, tests/novara-cover.cjs, tests/novara-landmarks.cjs and tests/eldoriya-city.cjs. Actual hardware visual and FPS verification is still required.

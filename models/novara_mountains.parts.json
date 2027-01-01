@@ -1,0 +1,15 @@
+{
+  "format": "glb-parts-v1",
+  "bytes": 2180648,
+  "sha256": "bb3656a9507b4d807e4ed238900489cc874f1e88ad6b99173b4ac27c8a929d17",
+  "parts": [
+    {
+      "file": "novara_mountains.part00.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "novara_mountains.part01.glb",
+      "bytes": 83496
+    }
+  ]
+}

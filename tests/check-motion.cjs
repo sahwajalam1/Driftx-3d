@@ -29,7 +29,7 @@ const gfx=DXGfx.create({T,car,scene,camera,renderer,reflectRoad(){},fx:()=>({blo
 gfx.carBuilt();for(let i of [0,1,2,3]){gfx.quality(i);gfx.preview(0);gfx.render(.016,{v:0});assert.equal(hits,i+1)}
 enabled=false;gfx.render(.016,{v:0});assert.equal(hits,4);console.log('PASS composer order, materials, quality modes, bloom toggle and still-only lens');
 global.DXPlay={altitude:()=>0,biome:1};
-const axles=[],headBeams=global.beams;
+const axles=[],headBeams=global.beams,playing=false,impact={righting:false},dxMotor={wheelbase:2.78};
 eval(player.slice(player.indexOf('function buildWheels'),player.indexOf('function applyPaint')));
 installBeams();setBeams(true);assert.equal(headBeams.length,2);
 assert(headBeams.every(m=>m.isSpotLight&&m.visible&&m.target.position.z<m.position.z&&m.target.position.y===0));
@@ -54,8 +54,9 @@ for(let f=0;f<60;f++)suspension(1/60,70,true,true,false,36);
 assert(bodyPivot.rotation.z<-.04&&bodyPivot.rotation.z>-.07);assert(bodyPivot.rotation.x>.03);
 for(let f=0;f<60;f++)suspension(1/60,0,false,false,true,25);
 assert(bodyPivot.rotation.x<-.04);
-rollCar(1,true,.36,.016);assert(tailLamps.every(m=>m.emissiveIntensity===5));
-axles.forEach((a,i)=>{assert(Math.abs(a.spin.rotation.x+1)<1e-5);assert.equal(a.steer.rotation.y,i%2?0:Math.PI*38/180*(1-Math.exp(-24*.016)))});
+rollCar(0,true,.36,.016);assert(tailLamps.every(m=>m.emissiveIntensity===5));
+axles.forEach(a=>assert(Math.abs(a.spin.rotation.x+1)<1e-5));
+rollCar(1,true,0,.016);assert(axles[0].steer.rotation.y>axles[2].steer.rotation.y&&axles[2].steer.rotation.y>0);assert.equal(axles[1].steer.rotation.y,0);
 rollCar(0,false,-.36);assert(axles.every(a=>Math.abs(a.spin.rotation.x)<1e-5));
 assert(tailLamps.every(m=>m.emissiveIntensity===3.5));
 eval(scripts.find(s=>s.includes('window.DXCar=')).slice(scripts.find(s=>s.includes('window.DXCar=')).indexOf('window.DXCar=')));
@@ -81,12 +82,12 @@ console.log('PASS wheels, reverse, steering, spotlights, brake, FOV 30/60/120, l
 {
 const buttons=['a','w','s','n',' '].map(k=>({dataset:{k},setPointerCapture(){},classList:new Set()}));
 buttons.forEach(b=>b.classList.remove=b.classList.delete);
-const handlers={},add=(n,fn)=>handlers[n]=fn;
+const handlers={},add=(n,fn)=>{const old=handlers[n];handlers[n]=e=>{old?.(e);fn(e)}};
 const doc={querySelectorAll:()=>buttons,addEventListener:add,querySelector:()=>null};
 const ui=html.slice(html.indexOf('  // Track each finger'),html.indexOf('  let tyre = 25,'));
 const nodes={},get=id=>nodes[id]??={open:false,setAttribute(){},classList:{toggle(){},add(){},remove(){}},getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};
 const sim=new Function('document','addEventListener','window','$',`
- let keys={},playing=true,v=20,save={},persist=()=>{};
+ let keys={},playing=true,v=20,save={},persist=()=>{},v5OrbitActive=false;const M={v5:false};
  const {sin,cos,abs,max,PI:pi}=Math,clamp=(t,a,b)=>Math.min(b,max(t,a));
  ${ui}
  return {save,keys:()=>keys,onkeydown,onkeyup,steeringInput,pedalSlide,speed:x=>v=x}`)(doc,add,{DXPlay:{steer:()=>0},DXUI:{photo:{on:false}}},get);
@@ -109,7 +110,7 @@ const drag=(x,y)=>nodes.handwheel.onpointerdown({button:0,pointerId:9,clientX:x,
 const move=(x,y)=>handlers.pointermove({pointerId:9,clientX:x,clientY:y});
 drag(50,0);move(100,50);assert.equal(sim.steeringInput(),-1);
 touch(1,6);touch(3,7);touch(2,8);handlers.pointerup({pointerId:8});
-assert(sim.keys().w&&sim.keys().n&&sim.pedalSlide(.6,-1));assert(!sim.pedalSlide(.1,-1));
+assert(sim.keys().w&&sim.keys().n&&!sim.pedalSlide(.6,-1));assert(!sim.pedalSlide(.1,-1));
 sim.speed(5);touch(2,10);assert(!sim.pedalSlide(.01,-1));
 handlers.pointercancel({pointerId:9});assert.equal(sim.steeringInput(),0);
 drag(50,50);move(26,50);assert.equal(sim.steeringInput(),.5);

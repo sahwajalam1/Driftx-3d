@@ -9,14 +9,14 @@ DXGfx.use(api=>{
   const target=new T.WebGLRenderTarget(2,2,{type:hdr?T.HalfFloatType:T.UnsignedByteType});
   const composer=new EffectComposer(renderer,target);
   composer.setPixelRatio(1);
-  const base=new RenderPass(scene,camera);
+  const base=new RenderPass(scene,camera),eldoriya=!!api.ctx.map?.v5;
   const ao=new SSAOPass(scene,camera,2,2,12);
-  ao.kernelRadius=.56;ao.minDistance=.001;ao.maxDistance=.043;
+  ao.kernelRadius=eldoriya?.95:.56;ao.minDistance=.001;ao.maxDistance=.043;
   ao.ssaoMaterial.fragmentShader=ao.ssaoMaterial.fragmentShader.replace('1.0 - occlusion','1.0 - .72 * occlusion');
-  const bloom=new UnrealBloomPass(new T.Vector2(2,2),.35,.4,1.0);
+  const bloom=new UnrealBloomPass(new T.Vector2(2,2),eldoriya?.27:.35,.4,eldoriya?1.12:1.0);
   // Opaque roads and lamp lenses tag their HDR pixels in the spare alpha channel.
   const hp=bloom.materialHighPassFilter;
-  hp.fragmentShader=hp.fragmentShader.replace('float v = dot( texel.xyz, luma );',
+  if(!eldoriya)hp.fragmentShader=hp.fragmentShader.replace('float v = dot( texel.xyz, luma );',
     'float v = abs(texel.a-.42)<.075 ? max(dot(texel.rgb,luma),texel.r*.62) : 0.;');
   const lens=new BokehPass(scene,camera,{focus:8,aperture:.0016,maxblur:.009});
   lens.materialBokeh.fragmentShader=lens.materialBokeh.fragmentShader.replace('( focus + viewZ )','min(0.,focus+viewZ+2.55)');
@@ -71,7 +71,8 @@ DXGfx.use(api=>{
       #include <colorspace_fragment>
     }`
   });
-  for(const pass of [base,ao,bloom,lens,grade])composer.addPass(pass);
+  const smaa=eldoriya&&hdr&&typeof Image!=="undefined"?new SMAAPass(2,2):null;
+  for(const pass of [base,ao,bloom,lens,smaa,grade].filter(Boolean))composer.addPass(pass);
   const size=new T.Vector2();
   let lastW=0,lastH=0,mode=-1;
   function resize(){
@@ -96,7 +97,7 @@ DXGfx.use(api=>{
     }
     const settings=fx(),still=!!look;
     ao.enabled=hdr&&api.tier>0;
-    bloom.enabled=hdr&&settings.bloom;
+    bloom.enabled=hdr&&settings.bloom;if(smaa)smaa.enabled=api.tier>=2;
     lens.enabled=still&&hdr;
     const a=ao.ssaoMaterial.uniforms;
     a.cameraProjectionMatrix.value.copy(camera.projectionMatrix);

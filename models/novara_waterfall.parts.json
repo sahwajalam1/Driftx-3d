@@ -1,0 +1,19 @@
+{
+  "format": "glb-parts-v1",
+  "bytes": 5678092,
+  "sha256": "1241eae6d08b059e497186a060b279e1d172cbe1064723a334b6694459d0d635",
+  "parts": [
+    {
+      "file": "novara_waterfall.part00.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "novara_waterfall.part01.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "novara_waterfall.part02.glb",
+      "bytes": 1483788
+    }
+  ]
+}

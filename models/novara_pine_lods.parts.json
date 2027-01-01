@@ -1,0 +1,19 @@
+{
+  "format": "glb-parts-v1",
+  "bytes": 5202336,
+  "sha256": "13215d28954506325ae4cad137cfbf9b737c8a4bd89be6fe2aeed08decf1ea68",
+  "parts": [
+    {
+      "file": "novara_pine_lods.part00.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "novara_pine_lods.part01.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "novara_pine_lods.part02.glb",
+      "bytes": 1008032
+    }
+  ]
+}

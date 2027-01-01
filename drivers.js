@@ -56,7 +56,7 @@ function placeNPC(b,dt){
   const p=b.path,dist=b.dir===1?b.p:p.getLength()-b.p;
   const t=clamp(dist/p.getLength(),0,1),a=p.getPointAt(t),h=p.getTangentAt(t);
   const r=Math.atan2(-h.x,-h.z)+(b.dir===1?0:pi),o=b.obj;
-  const u=a.x+cos(r)*3.5,w=a.z-sin(r)*3.5;
+  const offset=b.v5?0:3.5,u=a.x+cos(r)*offset,w=a.z-sin(r)*offset;
   // Skip deck samples for distant traffic without changing lane progress.
   if(mobileTraffic&&(u-x)**2+(w-z)**2>145**2&&(u-camera.position.x)**2+(w-camera.position.z)**2>145**2){
     o.position.set(u,a.y,w);o.rotation.y=r;o.visible=false;return;
@@ -93,20 +93,21 @@ function tickNPC(b,dt){
   }
   const o=b.obj,h=o.rotation.y;
   let gap=Infinity;
-  for(const a of traffic)if(a!==b&&a.path===b.path&&a.dir===b.dir&&a.p>b.p)gap=min(gap,a.p-b.p);
+  for(const a of traffic)if(a!==b&&a.path===b.path&&a.dir===b.dir){const delta=a.p-b.p;if(delta>0)gap=min(gap,delta);else if(b.path.closed)gap=min(gap,delta+b.path.getLength());}
   const dx=x-o.position.x,dz=z-o.position.z,front=-dx*sin(h)-dz*cos(h);
   if(front>0&&abs(dx*cos(h)-dz*sin(h))<2.8&&abs(state.elevation-o.position.y)<2)gap=min(gap,front);
   for(const {pos} of peers.values()){
     const u=pos.x-o.position.x,w=pos.z-o.position.z,f=-u*sin(h)-w*cos(h);
     if(f>0&&abs(u*cos(h)-w*sin(h))<2.8&&abs(pos.y-o.position.y)<2)gap=min(gap,f);
   }
+  if(b.v5)gap=min(gap,novaraSignalGap(b));
   const wanted=min(b.cruise,max(0,(gap-7)*.62));
   b.braking=wanted<b.speed-.1;
   b.speed+=clamp(wanted-b.speed,-9*dt,2.7*dt);
   b.p+=dt*b.speed;
   const wrap=b.p>b.path.getLength();
-  if(wrap){b.p=0;b.wait=true;b.speed=0}
+  if(wrap){if(b.path.closed)b.p%=b.path.getLength();else{b.p=0;b.wait=true;b.speed=0}}
   placeNPC(b,dt);
   if(b.wait&&Math.hypot(x-o.position.x,z-o.position.z)>32)b.wait=false;
-  if(wrap||b.wait){b.lastX=o.position.x;b.lastZ=o.position.z}
+  if(wrap&&!b.path.closed||b.wait){b.lastX=o.position.x;b.lastZ=o.position.z}
 }

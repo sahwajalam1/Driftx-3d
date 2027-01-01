@@ -67,6 +67,7 @@ function markScenery(model,u,w,width,base,yaw,priority){
   Object.assign(view,{score,u,w,width,h:base+height*.41,id,yaw});
 }
 function tyreSurface(s){
+  if(M.v5){const t=v5Surface(s.x,s.z,s.elevation);return t==="asphalt"?0:t==="snow"?2:1;}
   const u=s.x,w=s.z;
   if(onVillageRoute(u,w))return 0;
   for(const p of icePatches){

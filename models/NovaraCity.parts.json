@@ -1,0 +1,31 @@
+{
+  "format": "glb-parts-v1",
+  "bytes": 11530516,
+  "sha256": "95bcd6ec2fb49f612cc43d1accec023eee4c43a6e1cd28734d8eb4e16ce40f81",
+  "parts": [
+    {
+      "file": "NovaraCity.part00.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "NovaraCity.part01.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "NovaraCity.part02.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "NovaraCity.part03.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "NovaraCity.part04.glb",
+      "bytes": 2097152
+    },
+    {
+      "file": "NovaraCity.part05.glb",
+      "bytes": 1044756
+    }
+  ]
+}

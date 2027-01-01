@@ -2,7 +2,7 @@
 const DXPlay={mapIndex:12};
 const fs=require('fs'),assert=require('node:assert/strict');
 const html=fs.readFileSync('game.template.html','utf8');
-const maps=eval(html.slice(html.indexOf('  const MAPS = '),html.indexOf('  const $ =',html.indexOf('  const MAPS = ')))+';MAPS');
+const maps=eval(html.slice(html.indexOf('  const CITY_CIRCUIT = '),html.indexOf('  const $ =',html.indexOf('  const CITY_CIRCUIT = ')))+';MAPS');
 const {sin,cos,abs,PI:pi}=Math;
 for (const M of maps.filter(m=>m.forks)){
  const radius=a=>M.r0+M.amp*cos(M.n*a),bend=M.amp*M.n;
