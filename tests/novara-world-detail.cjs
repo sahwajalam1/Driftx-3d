@@ -22,6 +22,13 @@ eval(fs.readFileSync('novaraVisuals.js','utf8')+'\n'+fs.readFileSync('eldoriya.j
  novaraApplyMaterials(root,maps);const structure=novaraGroundStructures(root,maps);assert(structure.pillarVertices>100&&structure.foundationTris>1000);
  console.log('PASS embedded tree roots, support footings and continuous shoulders');
  await novaraLandmarks(root,rec,maps);
+ const landscape=root.children.filter(o=>o.name==='NovaraCity continuous skyline ground'||o.name.startsWith('Novara grounded mountain apron'));
+ assert.equal(landscape.length,4);
+ for(const obj of landscape){
+  const a=obj.geometry.attributes.position.array;assert(a.every(Number.isFinite));
+  for(let i=0;i<a.length;i+=3)assert(Math.max(Math.abs(a[i]),Math.abs(a[i+2]))>=256.98,'Scenic support entered playable world');
+ }
+ console.log('PASS continuous skyline terrain and all three mountain base aprons, outside original play area');
  await novaraInstallPines(root,rec);
  const broad=rec.filter(r=>!r.group.parent);assert.equal(broad.length,519);
  assert.equal(novaraPineForest.pines.filter(p=>p.source).length,380);

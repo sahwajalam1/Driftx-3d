@@ -9782,7 +9782,7 @@ function novaraMaterialDetail(m,kind,maps){
  terrain:`
  vec2 p=nPos.xz;float variation=nMacro(p*.043);float slope=1.-abs(normalize(nNorm).y);
  vec3 soil=nGround(p*.27);vec3 rock=nRock(p*.15+vec2(nPos.y*.052,-nPos.y*.037));
- float green=smoothstep(.23,.73,variation);vec3 moss=soil*mix(vec3(.61,.73,.36),vec3(.80,.91,.58),green);
+ float green=smoothstep(.23,.73,variation);vec3 moss=soil*mix(vec3(.43,.72,.30),vec3(.69,.96,.48),green);
  vec3 base=mix(moss,rock*.78,smoothstep(.27,.68,slope+variation*.11));
  diffuseColor.rgb=mix(diffuseColor.rgb*.66,base,.87);
  `,
@@ -9864,19 +9864,56 @@ function novaraApplyMaterials(root,maps){
 }
 // A continuous irregular low landscape skirt fills the visible world beyond the four
 // playable zones. It is never used for driving collision and contains no repeated hill mesh.
+function novaraOuterHeight(x,z){
+ const a=Math.atan2(z,x),c=Math.cos(a),s=Math.sin(a),inner=257/Math.max(Math.abs(c),Math.abs(s));
+ const radius=Math.hypot(x,z),d=Math.max(0,radius-inner),t=Math.min(1,d/(2400-inner));
+ const ridge=Math.max(0,Math.sin(a*3+.8)*.42+Math.sin(a*5-.3)*.30+Math.sin(a*11+radius*.008)*.22);
+ // Organic low foothills and valley relief, continuous from the exact base grid to the skyline.
+ const rolling=7.0*Math.sin(x*.010+Math.sin(z*.007)*1.15)+5.5*Math.sin(z*.014+x*.006)+2.4*Math.sin(x*.026-z*.019);
+ const base=-5+ridge*46*Math.sin(t*Math.PI*.82)+rolling*Math.min(1,d/110);
+ const edge=v5Ground(c*inner,s*inner)-.18,h=T.MathUtils.smoothstep(d,0,58);
+ return T.MathUtils.lerp(edge,base,h);
+}
 function novaraSkirt(root,maps){
- const rings=16,N=160,verts=[],idx=[];
+ const rings=38,N=200,verts=[],idx=[];
  for(let r=0;r<=rings;r++)for(let i=0;i<=N;i++){
   const a=i/N*Math.PI*2,c=Math.cos(a),s=Math.sin(a),inner=257/Math.max(Math.abs(c),Math.abs(s)),t=r/rings;
-  const radius=inner+(2400-inner)*Math.pow(t,1.45);
-  const ridge=Math.max(0,Math.sin(a*3+.8)*.42+Math.sin(a*5-.3)*.3+Math.sin(a*11+radius*.008)*.22);
-  const h=r===0?-1:-7+ridge*42*Math.sin(t*Math.PI*.82)+Math.sin(a*7+radius*.011)*3*t;
-  verts.push(c*radius,h,s*radius);
+  const radius=inner+(2400-inner)*Math.pow(t,1.60),x=c*radius,z=s*radius;
+  verts.push(x,novaraOuterHeight(x,z),z);
  }
  for(let r=0;r<rings;r++)for(let i=0;i<N;i++){const a=r*(N+1)+i,b=a+N+1;idx.push(a,a+1,b,b,a+1,b+1);}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();
  const m=new T.MeshStandardMaterial({color:0x58674c,roughness:.96,metalness:0,side:T.DoubleSide});novaraMaterialDetail(m,'terrain',maps);
- const mesh=new T.Mesh(geo,m);mesh.name='NovaraCity continuous skyline ground';mesh.receiveShadow=true;root.add(mesh);
+ const mesh=new T.Mesh(geo,m);mesh.name='NovaraCity continuous skyline ground';mesh.receiveShadow=true;root.add(mesh);return mesh;
+}
+// Photogrammetry terrain models are open along their survey perimeter. Build a
+// continuous descending earth apron underneath their actual sampled outline,
+// rather than leaving a black underside visible in aerial/reel cameras.
+function novaraLandmarkApron(root,group,config,maps){
+ if(config.file==='novara_waterfall')return null;
+ const N=96,bins=Array(N).fill(null),p=new T.Vector3(),c=new T.Vector2(config.x,config.z);
+ group.updateMatrixWorld(true);
+ group.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position;
+  for(let i=0;i<a.count;i++){p.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);
+   const dx=p.x-c.x,dz=p.z-c.y,r=Math.hypot(dx,dz),k=Math.floor(((Math.atan2(dz,dx)+Math.PI*2)%(Math.PI*2))/(Math.PI*2)*N);
+   if(!bins[k]||r>bins[k].r)bins[k]={r,x:p.x,y:p.y,z:p.z};
+  }
+ });
+ if(bins.filter(Boolean).length<N*.7)return null;
+ for(let i=0;i<N;i++)if(!bins[i]){let j=1;while(!bins[(i+j)%N])j++;bins[i]={...bins[(i+j)%N]};}
+ const verts=[],idx=[];
+ for(let ring=0;ring<3;ring++)for(let i=0;i<N;i++){
+  const p=bins[i],dx=p.x-c.x,dz=p.z-c.y,rr=Math.hypot(dx,dz)||1,t=ring/2,add=config.width*.075*t;
+  let x=p.x+dx/rr*add,z=p.z+dz/rr*add;
+  // Never change playable geometry, even when an apron reaches toward the map.
+  if(Math.abs(x)<260.5&&Math.abs(z)<260.5){if(Math.abs(x)>Math.abs(z))x=Math.sign(x)*260.5;else z=Math.sign(z)*260.5;}
+  const floor=novaraOuterHeight(x,z)-.55,top=p.y-.85;
+  verts.push(x,ring===0?Math.max(floor,top):T.MathUtils.lerp(Math.max(floor,top),floor,t),z);
+ }
+ for(let r=0;r<2;r++)for(let i=0;i<N;i++){let j=(i+1)%N,a=r*N+i,b=r*N+j;idx.push(a,b,a+N,b,b+N,a+N);}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();
+ const mat=new T.MeshStandardMaterial({color:0x474d35,roughness:.96,metalness:0,side:T.DoubleSide});novaraMaterialDetail(mat,'terrain',maps);
+ const mesh=new T.Mesh(geo,mat);mesh.name='Novara grounded mountain apron • '+config.file;mesh.receiveShadow=true;root.add(mesh);return mesh;
 }
 function novaraPlaceAsset(root,gltf,config){
  const obj=gltf.scene,group=new T.Group();group.name=config.role;group.add(obj);
@@ -9905,7 +9942,7 @@ async function novaraLandmarks(root,trees,maps){
  // One distinct photogrammetric mesh per skyline; no landmark cloning.
  for(const config of novaraAssets){
   const g=await loadModelDX('./models/'+config.file+'.glb');
-  novaraPlaceAsset(root,g,config);
+  const group=novaraPlaceAsset(root,g,config);novaraLandmarkApron(root,group,config,maps);
  }
  // The user approved reusing the photographic asset; replace the old
  // cotton-candy-shaped cherry and maple canopies rather than leaving them
@@ -13163,7 +13200,7 @@ function swoop(elapsed){
         const r=await fetch('./version.json',{cache:'no-store'});
         if(!r.ok)return;
         const {id}=await r.json();
-        if(id&&id!=='58c97bba482e5964'&&sessionStorage.dxReload!==id){
+        if(id&&id!=='d9f543d5288c6640'&&sessionStorage.dxReload!==id){
           sessionStorage.dxReload=id;location.reload();
         }
       }catch{}
