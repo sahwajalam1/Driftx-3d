@@ -9,7 +9,7 @@ const types={html:'text/html',js:'application/javascript',json:'application/json
 const server=http.createServer((req,res)=>{
   if(req.url==='/healthz'){res.end('OK');return}
   let file=req.url.split('?')[0].slice(1)||'index.html';
-  if(!/^(index\.html|credits\.html|manifest\.json|version\.json|sw\.js|icon-[a-z0-9]+\.png|[A-Z-]+\.(txt|md)|(draco|maps|textures|hdri|models)\/[\w.-]+)$/.test(file)||file.includes('..')||!['HEAD','GET'].includes(req.method)){
+  if(!/^(index\.html|eldoriya\.html|city_map\.glb|ELDORIYA_CITY\.glb|car\.glb|credits\.html|manifest\.json|version\.json|sw\.js|icon-[a-z0-9]+\.png|[A-Z-]+\.(txt|md)|(draco|maps|textures|hdri|models)\/[\w.-]+)$/.test(file)||file.includes('..')||!['HEAD','GET'].includes(req.method)){
     res.writeHead(404);res.end();return;
   }
   const target=path.join(__dirname,file);

@@ -1248,7 +1248,7 @@ window.dxBoot=(()=>{
         </div>
         <div>
           <button hidden id="pairDX">Laptop Sync</button><button id="installDX" hidden>Install</button> <button id="graphics">FX</button> <button id="quality">Auto</button>
-          <button id="help">How to play</button>
+          <button type="button" onclick="location.href='./eldoriya.html'">Eldoriya</button> <button id="help">How to play</button>
         </div>
       </header>
       <div id="hint"></div>
@@ -11088,7 +11088,7 @@ function swoop(elapsed){
         const r=await fetch('./version.json',{cache:'no-store'});
         if(!r.ok)return;
         const {id}=await r.json();
-        if(id&&id!=='b5f82166a0c200b9'&&sessionStorage.dxReload!==id){
+        if(id&&id!=='eldoriya-27c39832'&&sessionStorage.dxReload!==id){
           sessionStorage.dxReload=id;location.reload();
         }
       }catch{}

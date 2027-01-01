@@ -1,5 +1,5 @@
 // Install after the first garage render to reuse the browser's HTTP cache.
-const prefix='driftx:'+self.registration.scope+':',cacheName=prefix+'maha-b5f82166a0c200b9';
+const prefix='driftx:'+self.registration.scope+':',cacheName=prefix+'maha-eldoriya-27c39832';
 const files=['models/village.glb','models/street.glb','models/grass_chunks.glb','models/rock_terrain.glb','models/Hongcity.glb','models/waterfall_mountain.glb','models/cherry_mountain.glb','models/mount_fuji.glb','models/frozen_lake.glb','models/snow_tree.glb','models/autumn_tree.glb','models/fence.glb','textures/asphalt_roughness.jpg','textures/asphalt_color.jpg','textures/autumn_leaf.png','textures/carbon_normal.jpg','textures/carbon_color.jpg','textures/asphalt_normal.jpg','textures/carbon_roughness.jpg','index.html','manifest.json','icon-192.png','icon-512.png','icon-maskable.png','models/bmw_m4.glb','models/tokyo.glb','hdri/sky.hdr','maps/9.json','maps/10.json','maps/11.json','draco/draco_decoder.wasm','draco/draco_wasm_wrapper.js','draco/draco_decoder.js','credits.html','THREE-LICENSE.txt','draco/LICENSE.txt','MESHOPT-LICENSE.md'];
 const available=files.concat(['models/toyota_supra.glb','models/koenigsegg_jesko.glb']);
 const urls=new Set(available.map(f=>new URL(f,self.registration.scope).href));
